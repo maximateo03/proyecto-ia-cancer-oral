@@ -348,10 +348,11 @@ tres semillas.
 
 ## Autores y licencia
 
-- **<Nombre Apellido>** — <rol>
-- **<Nombre Apellido>** — <rol>
+- **Maximiliano Mateo Carvajal** — `maximiliano.mateo@alumno.uvm.cl`
+- **Marcelo Guzmán** — `marcelo.guzman@alumno.uvm.cl`
 
-Proyecto desarrollado para <asignatura>, <institución>, <año>.
+Proyecto desarrollado para **Proyecto Inteligencia Artificial — Entrega Final**,
+Escuela de Ingeniería y Negocios, Universidad Viña del Mar, 2026.
 
 Uso académico y de investigación. El conjunto de datos conserva la licencia de su
 fuente original en Kaggle. Los checkpoints y el código pueden reutilizarse con

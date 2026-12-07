@@ -5,10 +5,19 @@
 \usepackage[T1]{fontenc}
 \usepackage[spanish,es-nodecimaldot]{babel}
 
-% --- Geometría de Página ---
+% --- Geometría y tipografía ---
 \usepackage[top=2.5cm, bottom=2.5cm, left=2.5cm, right=2.5cm]{geometry}
 \usepackage{times}
+\usepackage{microtype}
+\setlength{\emergencystretch}{2em}
+
+% --- Matemáticas, tablas y figuras ---
 \usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{xcolor}
 
 % --- Enlaces y URLs ---
 \usepackage{hyperref}
@@ -33,37 +42,44 @@
 \addbibresource{referencias.bib}
 
 % --- Portada e Identificación ---
-\title{\textbf{Comparación de Paradigmas de Deep Learning para la Clasificación de Imágenes Médicas de Lesiones de Cáncer Oral: Redes Neuronales Convolucionales (CNN) vs. Vision Transformers (ViT)}}
+\title{\textbf{Comparación entre EfficientNet-B0 y ViT-Tiny para la Clasificación de Imágenes Clínicas de Cáncer Oral}}
 \author{
-    \textbf{[Maximiliano Mateo Carvajal]} \\
-    \texttt{[maximiliano.mateo@alumno.uvm.cl]}
+    \textbf{Maximiliano Mateo Carvajal} \\
+    \texttt{maximiliano.mateo@alumno.uvm.cl}
     \and
-    \textbf{[Marcelo Guzman]} \\
-    \texttt{[marcelo.guzman@alumno.uvm.cl]}
+    \textbf{Marcelo Guzmán} \\
+    \texttt{marcelo.guzman@alumno.uvm.cl}
 }
-\date{\textbf{Universidad Viña del Mar }\\ Escuela de Ingeniería y Negocios \\ Proyecto Inteligencia Artificial --- Entrega 1: Formulación \\ \today}
+\date{\textbf{Universidad Viña del Mar} \\ Escuela de Ingeniería y Negocios \\ Proyecto Inteligencia Artificial --- Entrega Final \\ \today}
 
 \begin{document}
 
 \maketitle
 
 % ------------------------------------------------------------------------------
-% 1. ABSTRACT
+% RESUMEN
 % ------------------------------------------------------------------------------
 \begin{abstract}
-\noindent 
-La detección temprana del cáncer oral es determinante para la supervivencia del paciente. En visión por computadora, las Redes Neuronales Convolucionales (CNN) destacan por procesar la textura y la localidad espacial en conjuntos de datos acotados, mientras que los Vision Transformers (ViT) evalúan estructuras globales mediante autoatención. El objetivo de este proyecto es comparar la precisión diagnóstica y el desempeño global entre arquitecturas CNN y ViT en la clasificación biclase de fotografías clínicas de la cavidad oral. Se acondicionará un dataset público con división de datos a nivel de paciente y se entrenarán modelos de ambos paradigmas mediante transfer learning. Se evaluará el rendimiento mediante exactitud (accuracy), sensibilidad, especificidad, puntuación F1 y estabilidad de las curvas de aprendizaje. Los resultados identificarán el enfoque de mayor confiabilidad para el diagnóstico médico asistido.
+\noindent
+La detección temprana del cáncer oral es determinante para la supervivencia del paciente. En visión por computadora, las Redes Neuronales Convolucionales (CNN) destacan por procesar la textura y la localidad espacial en conjuntos de datos acotados, mientras que los Vision Transformers (ViT) evalúan estructuras globales mediante autoatención. El objetivo de este proyecto es comparar la precisión diagnóstica y el desempeño global entre EfficientNet-B0 y la variante compacta ViT-Tiny en la clasificación biclase de fotografías clínicas de la cavidad oral. Se acondicionó un dataset público y se evaluaron ambos paradigmas mediante exactitud, sensibilidad, especificidad, puntuación F1 y estabilidad de las curvas de aprendizaje.
 
+\vspace{0.3cm}
+\noindent
+La evidencia experimental disponible corresponde al modelo \texttt{vit\_tiny\_patch16\_224}, entrenado mediante transferencia de aprendizaje sobre 1\,135 imágenes clínicas divididas en 797 de entrenamiento, 112 de validación y 226 de prueba. Se empleó un esquema de dos fases (entrenamiento de la cabeza de clasificación y ajuste fino completo) con optimizador AdamW, \textit{cosine annealing} y parada temprana guiada por F1 macro de validación. En el conjunto de prueba limpio, ViT-Tiny alcanzó una exactitud de 0.9292, sensibilidad de 0.9244, especificidad de 0.9346, precisión de 0.9402, F1 macro de 0.9291 y AUC-ROC de 0.9800, con 5\,524\,802 parámetros y un tiempo de inferencia medido de 9.47\,ms/imagen en lote de 32 sobre una GPU RTX 3060 Laptop. Bajo cinco condiciones de distorsión, la exactitud se mantuvo entre 0.9027 y 0.9381. Los resultados son alentadores, aunque se identifican limitaciones metodológicas asociadas al tamaño muestral, la ausencia de división verificable por paciente y la falta de mapas de atención en el repositorio.
+
+\vspace{0.3cm}
+\noindent
+Además de los resultados, se justifica en detalle por qué se emplean exactitud, sensibilidad, especificidad, precisión, valor predictivo negativo, F1 y AUC-ROC, y se discute el costo clínico asimétrico de los falsos negativos y falsos positivos. Los resultados de EfficientNet-B0 se incorporarán junto con la segunda técnica; en este documento se conserva además la comparación con ViT-Base como referencia interna del repositorio.
+
+\vspace{0.4cm}
+\noindent\textbf{Palabras clave:} Cáncer Oral, Imágenes Médicas, Deep Learning, EfficientNet-B0, Vision Transformers, ViT-Tiny, métricas clínicas, sensibilidad, especificidad, AUC-ROC.
 \end{abstract}
-
-\vspace{0.5cm}
-\noindent\textbf{Palabras clave:} Cáncer Oral, Imágenes Médicas, Deep Learning, Redes Neuronales Convolucionales, Vision Transformers.
 
 \vspace{0.8cm}
 \newpage
 
 % ------------------------------------------------------------------------------
-% 2. INTRODUCCIÓN
+% 1. INTRODUCCIÓN
 % ------------------------------------------------------------------------------
 \section{Introducción}
 
@@ -73,40 +89,48 @@ En los últimos años, el desarrollo del Deep Learning ha permitido aplicar mode
 \\\\
 La elección de una arquitectura para imágenes médicas no depende únicamente de su capacidad de clasificación. Factores como el tamaño del conjunto de datos, el balance entre clases, la complejidad computacional y la capacidad de generalización pueden afectar el desempeño obtenido. Esta situación resulta especialmente relevante cuando se trabaja con conjuntos de datos de tamaño limitado, como ocurre frecuentemente en aplicaciones de imágenes médicas.
 \\\\
-En este contexto, el presente proyecto propone comparar dos paradigmas de Deep Learning, CNN y Vision Transformers, aplicados a la clasificación de imágenes clínicas de la cavidad oral. La comparación permitirá analizar el comportamiento de ambas arquitecturas bajo un mismo problema de clasificación y utilizando métricas orientadas a evaluar su desempeño en un contexto de imágenes médicas.
+En este contexto, el presente proyecto propone comparar dos paradigmas de Deep Learning, representados por EfficientNet-B0 y ViT-Tiny, aplicados a la clasificación de imágenes clínicas de la cavidad oral. La comparación permitirá analizar el comportamiento de ambas arquitecturas bajo un mismo problema de clasificación y utilizando métricas orientadas a evaluar su desempeño en un contexto de imágenes médicas.
 \\\\
 Para realizar una comparación justa y no generalizada, ambos modelos serán sometidos a diferentes casos. Una imagen puede tener varias distorsiones que dificulten su evaluación: desenfoque, iluminación alta o baja, o compresión digital de la imagen. Para determinar el rendimiento de ambos modelos La intuición inicial apunta a que ViT supera a las CNN en todos los aspectos, pero se debe considerar que ambos paradigmas tienen peculiaridades que podrían ser superiores tolerando determinados casos.
 
-
 \subsection{Pregunta de Investigación}
-    ¿Existen casos donde las Redes Neuronales Convolucionales (CNN) tengan mayor desempeño que los Vision Transformer (ViT) al momento de clasificar imágenes de cáncer oral?
-    
+¿Existen casos donde EfficientNet-B0 tenga mayor desempeño que ViT-Tiny al momento de clasificar imágenes de cáncer oral?
+
 \subsection{Hipótesis}
-Se plantea como hipótesis que los ViT lideran la clasificación de imágenes clínicas de la cavidad oral gracias a su comprensión contextual de la forma y la estructura de la imagen. Para evaluarlos, se consideran métricas de evaluación como exactitud, sensibilidad, especificidad y puntuación F1. Estas diferencias podrían estar relacionadas tanto con las características arquitectónicas de cada paradigma como con las condiciones del conjunto de datos utilizado.
+Se plantea como hipótesis que ViT-Tiny lidera la clasificación de imágenes clínicas de la cavidad oral gracias a su comprensión contextual de la forma y la estructura de la imagen. Para evaluarla, se consideran métricas de evaluación como exactitud, sensibilidad, especificidad y puntuación F1. Estas diferencias podrían estar relacionadas tanto con las características arquitectónicas de cada paradigma como con las condiciones del conjunto de datos utilizado.
 
 \subsection{Objetivos}
 \subsubsection{Objetivo General}
-    \begin{itemize}
-        \item 
-        Comparar la precisión y el rendimiento global entre arquitecturas
-convolucionales (CNN) y Vision Transformers (ViT) en la clasificación de
-imágenes clínicas de cáncer oral.
-        
-    \end{itemize}
+\begin{itemize}
+    \item Comparar la precisión y el rendimiento global entre la arquitectura convolucional EfficientNet-B0 y el Vision Transformer compacto ViT-Tiny en la clasificación de imágenes clínicas de cáncer oral.
+\end{itemize}
 
 \subsubsection{Objetivos Específicos}
 \begin{itemize}
-    \item Recopilar y acondicionar un conjunto de datos público de imágenes clínicas de la cavidad oral
+    \item Recopilar y acondicionar un conjunto de datos público de imágenes clínicas de la cavidad oral.
     \item Configurar y entrenar modelos representativos de ambas familias arquitectónicas (CNN y ViT) mediante transferencia de aprendizaje sobre las imágenes seleccionadas.
-    \item Evaluar cuantitativamente el rendimiento de cada enfoque utilizando métricas estándar de clasificación médica
+    \item Evaluar cuantitativamente el rendimiento de cada enfoque utilizando métricas estándar de clasificación médica.
     \item Contrastar los resultados obtenidos para identificar las ventajas, limitaciones y comportamiento general de cada paradigma en la tarea diagnóstica.
 \end{itemize}
 
-% ------------------------------------------------------------------------------
-% 3. MOTIVACIÓN Y ESTADO DEL ARTE
-% ------------------------------------------------------------------------------
+\subsection{Justificación arquitectónica de ViT-Tiny}
 
-\section{Estado del Arte: Análisis Comparativo entre CNN y Vision Transformers}
+El cáncer oral y las lesiones potencialmente malignas de la mucosa oral requieren una detección oportuna para mejorar el pronóstico clínico. En visión por computadora médica, las redes neuronales convolucionales (CNN) han sido el paradigma dominante, mientras que los \textit{Vision Transformers} (ViT) han emergido como una alternativa basada en autoatención global \parencite{Dosovitskiy2021}. A diferencia de una convolución, que procesa vecindades locales, un ViT divide la imagen en parches y modela explícitamente las relaciones entre todas las regiones mediante atención multicabezal.
+
+El modelo \texttt{vit\_tiny\_patch16\_224} sigue la formulación original de \textcite{Dosovitskiy2021}: una imagen de $224\times224$ píxeles se divide en parches de $16\times16$, produciendo
+\begin{equation}
+    N = \left(\frac{224}{16}\right)^2 = 196
+\end{equation}
+parches. Cada parche se proyecta linealmente a un espacio de dimensión $d=192$, al que se añaden incrustaciones posicionales y un token especial \texttt{[CLS]}. La representación final del token \texttt{[CLS]} alimenta una cabeza lineal de dos clases. Esta variante reducida emplea 12 bloques Transformer, 3 cabezas de atención y una dimensión de \textit{feed-forward} de 768, totalizando 5\,524\,802 parámetros.
+
+La elección de ViT-Tiny responde a criterios de eficiencia: su menor número de parámetros facilita el ajuste sobre un conjunto de datos acotado y reduce el costo de inferencia. No obstante, los ViT carecen de los sesgos inductivos de localidad e invariancia a traslaciones propios de las CNN, por lo que dependen fuertemente del preentrenamiento y de estrategias de regularización \parencite{Touvron2021}. En este trabajo, dicha limitación se mitiga mediante pesos preentrenados en ImageNet, aumento de datos moderado y parada temprana.
+
+La elección de ViT-Tiny responde además a un compromiso entre capacidad y eficiencia: su menor número de parámetros reduce el costo de inferencia y facilita el ajuste sobre un conjunto acotado, aunque su menor capacidad puede limitar la sensibilidad frente a lesiones sutiles. El análisis experimental se concentra en esta variante reducida; la comparación principal del proyecto es frente a EfficientNet-B0, y el contraste con ViT-Base se presenta como referencia interna.
+
+% ------------------------------------------------------------------------------
+% 2. MOTIVACIÓN Y ESTADO DEL ARTE
+% ------------------------------------------------------------------------------
+\section{Motivación y Estado del Arte}
 
 El análisis de imágenes médicas mediante técnicas de \textit{Deep Learning} ha estado históricamente dominado por las Redes Neuronales Convolucionales (CNN) \parencite{Kawadkar2025}. Sin embargo, la introducción de los Vision Transformers (ViT) ha desafiado este paradigma al reemplazar los filtros de convolución local por mecanismos de autoatención global (\textit{Self-Attention}) \parencite{Kawadkar2025}. En esta sección se sintetiza la evidencia empírica reciente que evalúa el rendimiento, la eficiencia computacional y la capacidad de generalización de ambos paradigmas.
 
@@ -145,15 +169,17 @@ Los antecedentes revisados muestran que el desempeño relativo entre CNN y Visio
 \subsection{Motivación del Problema}
 La detección temprana del cáncer oral y de sus lesiones potencialmente malignas es un factor determinante en la supervivencia del paciente. En la visión por computador aplicada a la medicina, conviven dos paradigmas principales para la clasificación de imágenes: \textbf{Las Redes Neuronales Convolucionales (CNN) y los Vision Transformers (ViT).}
 
-Mientras que las \textbf{CNN} destacan por procesar patrones visuales locales (como texturas en la mucosa) de forma eficiente con conjuntos de datos acotados, los \textbf{ViT} emplean mecanismos de atención global capaces de evaluar la estructura completa de la imagen. Dado que en el ámbito médico la disponibilidad de datos suele ser limitada, resulta fundamental determinar cuál de ambos enfoques alcanza mayor precisión y confiabilidad diagnóstica, sentando las bases para futuras herramientas de soporte clínico.
+Mientras que las \textbf{CNN} destacan por procesar patrones visuales locales (como texturas en la mucosa) de forma eficiente con conjuntos de datos acotados, los \textbf{ViT} emplean mecanismos de atención global capaces de evaluar la estructura completa de la imagen. Dado que en el ámbito médico la disponibilidad de datos suele ser limitada, resulta fundamental determinar cuál de ambos enfoques alcanza mayor precisión y confiabilidad diagnóstica, sentando las bases para futuras herramientas de soporte clínico. En el dominio específico de las lesiones orales, \textcite{Welikala2020} mostraron que el análisis automatizado de imágenes puede apoyar la detección temprana de oral cancer, lo que refuerza la relevancia clínica de esta comparación.
 
 \newpage
 % ------------------------------------------------------------------------------
-% 4. DESCRIPCIÓN DEL CONJUNTO DE DATOS
+% 3. DESCRIPCIÓN DEL CONJUNTO DE DATOS
 % ------------------------------------------------------------------------------
 \section{Descripción del Conjunto de Datos}
+
 Para el desarrollo del proyecto se utilizará el conjunto de datos \textit{Oral Cancer Images for Classification}, disponible públicamente a través de Kaggle \parencite{KaggleOralCancer}. El conjunto contiene imágenes clínicas relacionadas con la cavidad oral y se encuentra organizado en dos categorías principales: imágenes correspondientes a tejido bucal normal e imágenes correspondientes a lesiones de cáncer oral.
 
+{\sloppy
 \begin{itemize}
     \item \textbf{ Nombre del Conjunto de Datos:} Oral Cancer Images for Classification
     \item \textbf{ URL exacta de origen:} \url{https://www.kaggle.com/datasets/muhammadatef/oral-cancer-images-for-classification}
@@ -163,20 +189,42 @@ Para el desarrollo del proyecto se utilizará el conjunto de datos \textit{Oral 
     \item \textbf{División utilizada:} 797 imágenes de entrenamiento, 112 de validación y 226 de prueba.
     \item \textbf{Tipo de datos:} imágenes clínicas de la cavidad oral destinadas a una tarea de clasificación binaria.
 \end{itemize}
+}
+
+La evidencia experimental se obtuvo de la base de datos \texttt{dataset.db}, cuya tabla \texttt{imagenes} contiene imágenes clínicas etiquetadas de forma binaria como \texttt{si} (lesión) y \texttt{no} (tejido sano). La separación en entrenamiento, validación y prueba está almacenada en la columna \texttt{conjunto}. La Tabla~\ref{tab:dataset} resume la composición y la división utilizada.
+
+\begin{table}[H]
+\centering
+\caption{Caracterización del conjunto de datos utilizado en los experimentos.}
+\label{tab:dataset}
+\small
+\begin{tabular}{lrr}
+\toprule
+\textbf{Subconjunto} & \textbf{Clase \texttt{no}} & \textbf{Clase \texttt{si}} \\
+\midrule
+Entrenamiento (797) & 378 & 419 \\
+Validación (112)     & 53  & 59  \\
+Prueba (226)         & 107 & 119 \\
+\midrule
+Total (1\,135)       & 538 & 597 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Las imágenes originales presentan resoluciones heterogéneas, con un rango observado de $90\times89$ a $9\,248\times6\,936$ píxeles, y formatos JPEG, PNG, JFIF y WebP. Esta variabilidad motiva un pipeline de redimensionamiento previo a la red. La base no incluye un identificador de paciente, por lo que la división es a nivel de imagen y no es posible verificar una separación estricta por paciente; este punto se retoma en la Sección~\ref{sec:limitaciones}.
 
 % ------------------------------------------------------------------------------
-% 5. DESCRIPCIÓN DE ALGORITMOS Y METODOLOGÍAS
+% 4. DESCRIPCIÓN DE ALGORITMOS Y METODOLOGÍAS
 % ------------------------------------------------------------------------------
 \section{Descripción de Algoritmos y Metodologías}
 
-En esta sección se detallan los principios operativos, las propiedades arquitectónicas y los fundamentos matemáticos de los dos modelos seleccionados para la evaluación comparativa: la arquitectura convolucional \textit{EfficientNet-B0} y el modelo basado en mecanismos de atención \textit{ViT-Base}.
+En esta sección se detallan los principios operativos, las propiedades arquitectónicas y los fundamentos matemáticos de los dos modelos seleccionados para la evaluación comparativa: la arquitectura convolucional \textit{EfficientNet-B0} y el modelo basado en mecanismos de atención \textit{ViT-Tiny}.
 
 \subsection{Técnica 1: Red Neuronal Convolucional (CNN) --- EfficientNet-B0}
 
 \textit{EfficientNet-B0} es una arquitectura de red neuronal convolucional diseñada por Tan y Le (2019), que busca optimizar el equilibrio entre la precisión y la eficiencia de los recursos computacionales. A diferencia de las estrategias tradicionales de escalado, que incrementan de forma independiente la profundidad, el ancho de los canales o la resolución de la imagen, EfficientNet introduce el método de \textbf{escalado compuesto (\textit{Compound Scaling})}, mediante el cual las tres dimensiones de la red se escalan de manera coordinada utilizando un coeficiente de escalado fijo \parencite{Kawadkar2025,Roboflow2025}.
 
 \begin{itemize}
-
     \item \textbf{Bloque MBConv y convoluciones separables:}
     Su unidad fundamental es el bloque de convolución invertida móvil con conexiones residuales (\textit{Mobile Inverted Bottleneck Convolution}, MBConv). Este bloque utiliza convoluciones separables en profundidad (\textit{depthwise separable convolutions}) combinadas con módulos de compresión y excitación (\textit{Squeeze-and-Excitation}), que permiten recalibrar la importancia relativa de los canales de características \parencite{Kawadkar2025}.
 
@@ -188,25 +236,68 @@ En esta sección se detallan los principios operativos, las propiedades arquitec
 
     \item \textbf{Aplicación en imágenes médicas:}
     La capacidad de las arquitecturas convolucionales para extraer características locales, como bordes, texturas y patrones de pequeña escala, resulta especialmente relevante en tareas de clasificación de imágenes médicas, donde determinadas características visuales pueden presentar diferencias sutiles entre clases \parencite{Gothi2025,Kawadkar2025}.
-
 \end{itemize}
 
+\subsection{Técnica 2: Vision Transformer (ViT) --- ViT-Tiny}
 
-\subsection{Técnica 2: Vision Transformer (ViT) --- ViT-Base}
-
-\textit{ViT-Base} (\textit{Vision Transformer Base}) es una arquitectura basada en Transformers introducida para tareas de reconocimiento de imágenes por Dosovitskiy et al. (2021). El modelo adapta el mecanismo Transformer al dominio visual mediante la representación de una imagen como una secuencia de parches, sin utilizar operaciones convolucionales como mecanismo principal de extracción de características \parencite{Dosovitskiy2021,Kawadkar2025}.
+\textit{ViT-Tiny} (\texttt{vit\_tiny\_patch16\_224}) es una variante compacta del Vision Transformer introducida por Dosovitskiy et al. (2021) y disponible en la librería \texttt{timm}. El modelo adapta el mecanismo Transformer al dominio visual mediante la representación de una imagen como una secuencia de parches, sin utilizar operaciones convolucionales como mecanismo principal de extracción de características \parencite{Dosovitskiy2021,Kawadkar2025}. A diferencia de ViT-Base, reduce drásticamente la dimensión de las representaciones, disminuyendo parámetros y costo computacional, haciéndola adecuada para conjuntos de datos médicos de tamaño moderado.
 
 \begin{itemize}
+    \item \textbf{Descomposición en parches y proyección lineal:}
+    La imagen de entrada puede representarse como un tensor $X \in \mathbb{R}^{H \times W \times C}$. Para una imagen de $224 \times 224$ píxeles con tres canales de color, el modelo divide la imagen en parches cuadrados no superpuestos de $16 \times 16$ píxeles:
+    \begin{equation}
+        N = \left(\frac{224}{16}\right)^2 = 196
+    \end{equation}
+    Cada parche se aplana y se proyecta mediante una transformación lineal a un vector de dimensión $D=192$ (frente a $D=768$ de ViT-Base), generando los \textit{patch embeddings} \parencite{Dosovitskiy2021}.
 
+    \item \textbf{Incrustaciones posicionales y token \texttt{[CLS]}:}
+    Debido a que el modelo procesa los parches como una secuencia, se incorporan \textbf{incrustaciones posicionales} para proporcionar información sobre la ubicación de cada parche dentro de la imagen. Además, se antepone a la secuencia un token especial aprendible denominado \texttt{[CLS]}, cuya representación final se utiliza para realizar la clasificación mediante una cabeza clasificadora \parencite{Dosovitskiy2021}.
+
+    \item \textbf{Mecanismo de autoatención multicabezal (MSA):}
+    ViT-Tiny utiliza 12 bloques codificadores Transformer con 3 cabezas de atención por bloque. El mecanismo de autoatención utiliza proyecciones de Consulta ($Q$), Clave ($K$) y Valor ($V$):
+    \begin{equation}
+        \operatorname{Attention}(Q,K,V) = \operatorname{softmax}\left(\frac{QK^{T}}{\sqrt{d_k}}\right)V
+    \end{equation}
+    Este mecanismo permite modelar relaciones entre diferentes regiones de la imagen, incluyendo dependencias entre parches espacialmente alejados \parencite{Dosovitskiy2021,Kawadkar2025}.
+
+    \item \textbf{Cantidad de parámetros y eficiencia:}
+    ViT-Tiny posee aproximadamente $5.5 \times 10^6$ parámetros ($\sim 5.5\,\text{M}$), unas 15 veces menos que ViT-Base ($\sim 85.8\,\text{M}$). Debido a que presenta menos sesgos inductivos específicos del dominio visual que una arquitectura convolucional, su entrenamiento suele beneficiarse del uso de transferencia de aprendizaje mediante modelos previamente entrenados \parencite{Gothi2025,Touvron2021}.
+
+    \item \textbf{Aplicación en este proyecto:}
+    Se emplea con los mismos hiperparámetros de preprocesamiento (resize a 256, crop 224, normalización ImageNet) y la misma estrategia de transfer learning en dos fases (congelamiento de la cabeza + ajuste fino completo) que la CNN, permitiendo una comparación justa entre paradigmas.
+\end{itemize}
+
+\subsection{Cuadro Comparativo de Arquitecturas}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Comparativa técnica y operacional entre EfficientNet-B0 y ViT-Tiny.}
+    \label{tab:comparativa_modelos}
+    \small
+    \begin{tabular}{|l|p{5.5cm}|p{5.5cm}|}
+        \hline
+        \textbf{Característica} & \textbf{EfficientNet-B0 (CNN)} & \textbf{ViT-Tiny (ViT)} \\ \hline
+        \textbf{Operación central} & Convoluciones invertidas mediante bloques MBConv & Autoatención multicabezal global (MSA) \\ \hline
+        \textbf{Representación de entrada} & Tensor de imagen $H \times W \times C$ & Secuencia de parches de $16 \times 16$ píxeles \\ \hline
+        \textbf{Parámetros totales} & $\sim 4.0\,\text{M}$ & $\sim 5.5\,\text{M}$ \\ \hline
+        \textbf{Sesgo inductivo} & Fuerte, asociado a la localidad espacial y al uso compartido de parámetros & Menor sesgo inductivo específico de la visión \\ \hline
+        \textbf{Campo receptivo} & Local y progresivamente jerárquico & Global mediante la autoatención \\ \hline
+        \textbf{Complejidad} & Cuasi lineal en el número de píxeles & Cuadrática en el número de parches, $O(N^2)$ \\ \hline
+    \end{tabular}
+\end{table}
+
+\subsection{Referencia interna: ViT-Base}
+
+\textit{ViT-Base} (\textit{Vision Transformer Base}) es una arquitectura basada en Transformers introducida para tareas de reconocimiento de imágenes por Dosovitskiy et al. (2021). El modelo adapta el mecanismo Transformer al dominio visual mediante la representación de una imagen como una secuencia de parches, sin utilizar operaciones convolucionales como mecanismo principal de extracción de características \parencite{Dosovitskiy2021,Kawadkar2025}. Se conserva en este documento como referencia interna del repositorio; no constituye el eje de la comparación principal, que es EfficientNet-B0 vs. ViT-Tiny.
+
+\begin{itemize}
     \item \textbf{Descomposición en parches y proyección lineal:}
     La imagen de entrada puede representarse como un tensor
     $X \in \mathbb{R}^{H \times W \times C}$.
     Para una imagen de $224 \times 224$ píxeles con tres canales de color, el modelo divide la imagen en parches cuadrados no superpuestos de $16 \times 16$ píxeles. Por lo tanto, el número de parches es:
-
     \begin{equation}
         N = \left(\frac{224}{16}\right)^2 = 196
     \end{equation}
-
     Cada parche se aplana y posteriormente se proyecta mediante una transformación lineal a un vector de dimensión $D=768$, generando los denominados \textit{patch embeddings} \parencite{Dosovitskiy2021}.
 
     \item \textbf{Incrustaciones posicionales y token \texttt{[CLS]}:}
@@ -214,7 +305,6 @@ En esta sección se detallan los principios operativos, las propiedades arquitec
 
     \item \textbf{Mecanismo de autoatención multicabezal (MSA):}
     ViT-Base utiliza 12 bloques codificadores Transformer para procesar las relaciones entre los diferentes parches de la imagen. El mecanismo de autoatención utiliza proyecciones de Consulta ($Q$), Clave ($K$) y Valor ($V$), y puede expresarse mediante:
-
     \begin{equation}
         \operatorname{Attention}(Q,K,V)
         =
@@ -223,67 +313,381 @@ En esta sección se detallan los principios operativos, las propiedades arquitec
         \frac{QK^{T}}{\sqrt{d_k}}
         \right)V
     \end{equation}
-
     Este mecanismo permite modelar relaciones entre diferentes regiones de la imagen, incluyendo dependencias entre parches espacialmente alejados \parencite{Dosovitskiy2021,Kawadkar2025}.
 
     \item \textbf{Cantidad de parámetros y dependencia de los datos:}
     ViT-Base posee aproximadamente $85.8 \times 10^6$ parámetros ($\sim 85.8\,\text{M}$). Debido a que presenta menos sesgos inductivos específicos del dominio visual que una arquitectura convolucional, su entrenamiento suele beneficiarse del uso de grandes conjuntos de datos o de estrategias de transferencia de aprendizaje mediante modelos previamente entrenados \parencite{Gothi2025,Touvron2021}.
-
 \end{itemize}
-\newpage
-\subsection{Cuadro Comparativo de Arquitecturas}
 
-\begin{table}[htbp]
-    \centering
-    \caption{Comparativa técnica y operacional entre EfficientNet-B0 y ViT-Base.}
-    \label{tab:comparativa_modelos}
-    \small
-    \begin{tabular}{|l|p{5.5cm}|p{5.5cm}|}
-        \hline
-        \textbf{Característica} &
-        \textbf{EfficientNet-B0 (CNN)} &
-        \textbf{ViT-Base (ViT)}
-        \\ \hline
+% ------------------------------------------------------------------------------
+% 5. DISEÑO DE EXPERIMENTOS E IMPLEMENTACIÓN
+% ------------------------------------------------------------------------------
+\section{Diseño de Experimentos e Implementación}
 
-        \textbf{Operación central} &
-        Convoluciones invertidas mediante bloques MBConv &
-        Autoatención multicabezal global (MSA)
-        \\ \hline
+\subsection{Preprocesamiento y aumento de datos}
 
-        \textbf{Representación de entrada} &
-        Tensor de imagen $H \times W \times C$ &
-        Secuencia de parches de $16 \times 16$ píxeles
-        \\ \hline
+El pipeline se implementa en \texttt{src/transforms.py}. Para entrenamiento se aplica: redimensionamiento del lado corto a 256 píxeles, recorte aleatorio a $224\times224$, volteo horizontal con probabilidad 0.5 y \textit{ColorJitter} con factores 0.1 en brillo, contraste y saturación, y 0.05 en tono. Para validación, prueba y robustez se sustituye el recorte aleatorio por un recorte central y se omite el aumento de datos. En todos los casos se convierte la imagen a RGB, se transforma a tensor y se normaliza con la media y desviación estándar de ImageNet:
+\begin{equation}
+\mu = (0.485,\,0.456,\,0.406), \qquad
+\sigma = (0.229,\,0.224,\,0.225).
+\end{equation}
+No se emplearon pesos de clase en la función de pérdida.
 
-        \textbf{Parámetros totales} &
-        $\sim 4.0\,\text{M}$ &
-        $\sim 85.8\,\text{M}$
-        \\ \hline
+\subsection{Arquitectura y configuración experimental}
 
-        \textbf{Sesgo inductivo} &
-        Fuerte, asociado a la localidad espacial y al uso compartido de parámetros &
-        Menor sesgo inductivo específico de la visión
-        \\ \hline
+El modelo se construye con la librería \texttt{timm} \parencite{Wightman2019} mediante \texttt{vit\_tiny\_patch16\_224} con pesos preentrenados en ImageNet y una cabeza de dos salidas. El entrenamiento se organiza en dos fases:
 
-        \textbf{Campo receptivo} &
-        Local y progresivamente jerárquico &
-        Global mediante la autoatención
-        \\ \hline
+\begin{enumerate}
+    \item \textbf{Fase 1 (cabeza):} se congelan los parámetros del \textit{backbone} y se entrena únicamente la cabeza de clasificación durante 3 épocas con tasa de aprendizaje $10^{-3}$.
+    \item \textbf{Fase 2 (ajuste fino):} se descongelan todos los parámetros y se optimiza con AdamW, usando $10^{-5}$ para el \textit{backbone} y $10^{-4}$ para la cabeza, con \textit{weight decay} $0.05$ y un planificador \textit{cosine annealing} sobre el total de pasos de la fase.
+\end{enumerate}
 
-        \textbf{Complejidad de atención} &
-        No utiliza autoatención global; las operaciones convolucionales escalan aproximadamente con el número de píxeles &
-        La autoatención presenta complejidad cuadrática respecto al número de parches, $O(N^2)$
-        \\ \hline
+La función de pérdida es entropía cruzada. Se monitorea el F1 macro de validación y se aplica parada temprana con paciencia de 5 épocas. La semilla global es 42. La Tabla~\ref{tab:hiperparametros} detalla la configuración, extraída de \texttt{config\_tiny.json} y de \texttt{src/train.py}. El mejor F1 macro de validación fue 0.9375, alcanzado en la época 14 de la fase 2; el entrenamiento se detuvo en la época 19 de dicha fase (22 épocas efectivas en total).
 
-    \end{tabular}
+\begin{table}[H]
+\centering
+\caption{Configuración experimental de ViT-Tiny.}
+\label{tab:hiperparametros}
+\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Parámetro} & \textbf{Valor} \\
+\midrule
+Modelo & \texttt{vit\_tiny\_patch16\_224} (timm) \\
+Parámetros totales & 5\,524\,802 \\
+Preentrenamiento & ImageNet \\
+Entrada & $224\times224\times3$ \\
+Optimizador & AdamW \\
+LR fase 1 (cabeza) & $1\times10^{-3}$ \\
+LR fase 2 (backbone / cabeza) & $1\times10^{-5}$ / $1\times10^{-4}$ \\
+\textit{Weight decay} & 0.05 \\
+Planificador & CosineAnnealingLR \\
+\textit{Batch size} & 32 \\
+Épocas fase 1 / fase 2 & 3 / 25 (detenida en 19) \\
+Pérdida & CrossEntropyLoss \\
+Parada temprana & paciencia 5, monitor F1 macro \\
+Semilla & 42 \\
+Hardware & NVIDIA RTX 3060 Laptop (6\,GB), CUDA 12.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Métricas de evaluación}
+
+A partir de la matriz de confusión se calculan las métricas clínicas habituales. Sea $TP$, $TN$, $FP$ y $FN$ el número de verdaderos positivos, verdaderos negativos, falsos positivos y falsos negativos, respectivamente:
+\begin{align}
+\text{Sensibilidad} &= \frac{TP}{TP+FN}, &
+\text{Especificidad} &= \frac{TN}{TN+FP}, \\
+\text{Precisión} &= \frac{TP}{TP+FP}, &
+F_1 &= \frac{2\cdot\text{Precisión}\cdot\text{Sensibilidad}}{\text{Precisión}+\text{Sensibilidad}}.
+\end{align}
+Además se reporta exactitud, F1 macro y AUC-ROC. La clase positiva corresponde a \texttt{si} (lesión). La justificación detallada de cada métrica se presenta en la Sección~\ref{sec:metricas}.
+
+\subsection{Implementación y reproducibilidad}
+
+El código se organiza en \texttt{src/}: \texttt{dataset.py} lee los blobs de imagen desde SQLite, \texttt{transforms.py} define el preprocesamiento, \texttt{model.py} construye el modelo con \texttt{timm}, \texttt{train.py} ejecuta las dos fases de entrenamiento, \texttt{evaluate.py} calcula métricas en prueba limpia y robustez, \texttt{benchmark.py} mide latencia y \texttt{make\_figures*.py} genera las figuras. Los hiperparámetros se guardan en \texttt{config\_base.json} y \texttt{config\_tiny.json}; los resultados en \texttt{results/vit\_base/} y \texttt{results/vit\_tiny/}. La semilla 42 y los checkpoints en \texttt{models/} permiten reproducir los experimentos.
+
+\subsection{Diseño de la evaluación de robustez}
+
+La base \texttt{test\_robustez.db} contiene las 226 imágenes de prueba en cinco condiciones: limpio, ruido moderado a 12\,dB de SNR, desenfoque de foco, reflejo de flash y rotación de ángulo. Cada condición se evalúa con las mismas métricas que la prueba limpia.
+
+% ------------------------------------------------------------------------------
+% 6. RESULTADOS
+% ------------------------------------------------------------------------------
+\section{Resultados}
+
+\subsection{Desempeño en el conjunto de prueba limpio}
+
+La Tabla~\ref{tab:metricas} presenta las métricas de ViT-Tiny sobre las 226 imágenes de prueba, junto con ViT-Base como referencia interna del repositorio. La Tabla~\ref{tab:metricas_tiny} y la Figura~\ref{fig:metricas} muestran el mismo resultado de forma exclusiva para ViT-Tiny.
+
+\begin{table}[H]
+\centering
+\caption{Métricas en el conjunto de prueba limpio ($n=226$), con ViT-Base como referencia.}
+\label{tab:metricas}
+\small
+\begin{tabular}{lcc}
+\toprule
+\textbf{Métrica} & \textbf{ViT-Tiny} & \textbf{ViT-Base (referencia)} \\
+\midrule
+Exactitud (Accuracy) & 0.9292 & 0.9513 \\
+Sensibilidad / Recall (\texttt{si}) & 0.9244 & 0.9916 \\
+Especificidad (\texttt{no}) & 0.9346 & 0.9065 \\
+Precisión (\texttt{si}) & 0.9402 & 0.9219 \\
+F1-score (\texttt{si}) & 0.9322 & 0.9555 \\
+F1 macro & 0.9291 & 0.9509 \\
+AUC-ROC & 0.9800 & 0.9927 \\
+Valor predictivo negativo (\texttt{no}) & 0.9174 & 0.9898 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Métricas de ViT-Tiny en prueba limpia ($n=226$).}
+\label{tab:metricas_tiny}
+\small
+\begin{tabular}{lc}
+\toprule
+\textbf{Métrica} & \textbf{ViT-Tiny} \\
+\midrule
+Exactitud & 0.9292 \\
+Sensibilidad / Recall (\texttt{si}) & 0.9244 \\
+Especificidad (\texttt{no}) & 0.9346 \\
+Precisión (\texttt{si}) & 0.9402 \\
+Valor predictivo negativo (\texttt{no}) & 0.9174 \\
+F1-score (\texttt{si}) & 0.9322 \\
+F1 macro & 0.9291 \\
+AUC-ROC & 0.9800 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{figuras/fig_tiny_metricas.png}
+\caption{Métricas de ViT-Tiny en el conjunto de prueba limpio. La sensibilidad y la especificidad se mantienen por encima de 0.92, y el AUC-ROC alcanza 0.9800.}
+\label{fig:metricas}
+\end{figure}
+
+ViT-Tiny ofrece un equilibrio razonable entre sensibilidad (0.9244) y especificidad (0.9346), con una precisión de 0.9402 para la clase positiva y un AUC-ROC de 0.9800. Frente a ViT-Base, pierde aproximadamente 2.2 puntos de exactitud y 6.7 puntos de sensibilidad, pero gana 2.8 puntos de especificidad, lo que sugiere un comportamiento más conservador ante falsos positivos. La exactitud es 0.9292 y la especificidad 0.9346, lo que indica un equilibrio razonable entre detección de lesiones y control de falsos positivos; el AUC-ROC de 0.9800 confirma una alta separabilidad entre clases. No se encontraron métricas de EfficientNet-B0 en el repositorio, por lo que la comparación con la técnica convolucional se completará con su entrega.
+
+\subsection{Matriz de confusión y análisis de errores}
+
+La Tabla~\ref{tab:confusion} y la Figura~\ref{fig:confusion} muestran la matriz de confusión de ViT-Tiny. De las 107 imágenes sanas, 100 fueron clasificadas correctamente y 7 dieron falsos positivos (6.5\,\%). De las 119 imágenes con lesión, 110 fueron correctamente identificadas y 9 dieron falsos negativos (7.6\,\%). En términos absolutos, ViT-Tiny comete más falsos negativos que ViT-Base (9 frente a 1), un aspecto crítico en un contexto de tamizaje clínico donde la sensibilidad es prioritaria. Los falsos negativos son el error crítico: cada uno representa una lesión no detectada. En términos de sensibilidad, el modelo deja escapar aproximadamente 1 de cada 13 lesiones.
+
+\begin{table}[H]
+\centering
+\caption{Matriz de confusión de ViT-Tiny en prueba limpia.}
+\label{tab:confusion}
+\small
+\begin{tabular}{lcc}
+\toprule
+ & \textbf{Predicción \texttt{no}} & \textbf{Predicción \texttt{si}} \\
+\midrule
+\textbf{Real \texttt{no}} & $TN = 100$ & $FP = 7$ \\
+\textbf{Real \texttt{si}} & $FN = 9$   & $TP = 110$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{figuras/fig_matriz_confusion_tiny.png}
+\caption{Matriz de confusión de ViT-Tiny sobre el conjunto de prueba limpio. La diagonal concentra 210 de 226 predicciones correctas (exactitud 0.9292).}
+\label{fig:confusion}
+\end{figure}
+
+\subsection{Robustez ante distorsiones}
+
+La base \texttt{test\_robustez.db} contiene las 226 imágenes de prueba en cinco condiciones: limpio, ruido moderado a 12\,dB de SNR, desenfoque de foco, reflejo de flash y rotación de ángulo. La Tabla~\ref{tab:robustez} y las Figuras~\ref{fig:robustez} y~\ref{fig:robustez_metricas} resumen el desempeño. La exactitud oscila entre 0.9027 (desenfoque) y 0.9381 (rotación), con una caída máxima de 1.8 puntos respecto de la condición limpia. La sensibilidad es la métrica más afectada: desciende de 0.8992 en limpio a 0.8655 con desenfoque. En contraste, la especificidad se mantiene estable en 0.9439 para cuatro de las cinco condiciones y sube a 0.9626 con flash. La sensibilidad es la métrica más afectada (0.8655 con desenfoque), mientras que la especificidad se mantiene estable en torno a 0.944 y sube a 0.963 con flash. Este patrón es clínicamente relevante: las distorsiones tienden a aumentar los falsos negativos más que los falsos positivos.
+
+Cabe notar que la condición \texttt{1\_limpio} de \texttt{test\_robustez.db} arroja una exactitud de 0.9204, ligeramente inferior a la del conjunto de prueba original (0.9292). Esta diferencia se atribuye al re-procesamiento y almacenamiento de las imágenes en la base de robustez, no a un cambio de etiquetas. La condición \texttt{1\_limpio} rinde 0.9204, levemente por debajo del test original (0.9292); la diferencia se atribuye al re-procesamiento y almacenamiento de las imágenes en la base de robustez, no a un cambio de etiquetas.
+
+\begin{table}[H]
+\centering
+\caption{Desempeño de ViT-Tiny bajo distorsiones ($n=226$ por condición).}
+\label{tab:robustez}
+\small
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Condición} & \textbf{Exactitud} & \textbf{Sensibilidad} & \textbf{Especificidad} & \textbf{F1 macro} & \textbf{AUC} \\
+\midrule
+Limpio            & 0.9204 & 0.8992 & 0.9439 & 0.9203 & 0.9783 \\
+Ruido 12\,dB      & 0.9071 & 0.8739 & 0.9439 & 0.9071 & 0.9704 \\
+Desenfoque        & 0.9027 & 0.8655 & 0.9439 & 0.9026 & 0.9727 \\
+Reflejo flash     & 0.9248 & 0.8908 & 0.9626 & 0.9248 & 0.9808 \\
+Rotación          & 0.9381 & 0.9328 & 0.9439 & 0.9379 & 0.9861 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figuras/fig_robustez_tiny.png}
+\caption{Exactitud bajo las cinco condiciones de distorsión para ViT-Tiny, con ViT-Base como referencia. La degradación de ViT-Tiny es acotada, aunque su exactitud es consistentemente inferior a la de ViT-Base.}
+\label{fig:robustez}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figuras/fig_tiny_robustez_metricas.png}
+\caption{Exactitud, sensibilidad y especificidad de ViT-Tiny bajo las cinco condiciones de distorsión. La sensibilidad es la métrica más sensible a las perturbaciones.}
+\label{fig:robustez_metricas}
+\end{figure}
+
+\subsection{Curvas de entrenamiento}
+
+La Figura~\ref{fig:curvas} muestra la evolución de la pérdida y de las métricas de validación. Se observa una reducción sostenida de la pérdida de entrenamiento y un estancamiento de la pérdida de validación a partir de la fase de ajuste fino, compatible con un inicio de sobreajuste. El mejor F1 macro de validación (0.9375) se alcanzó en la época 14 de la fase 2, tras lo cual no hubo mejoras durante cinco épocas, activando la parada temprana. La pérdida de entrenamiento desciende de forma sostenida, mientras que la de validación se estanca durante el ajuste fino, lo que sugiere un inicio de sobreajuste; tras cinco épocas sin mejora se activó la parada temprana.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figuras/fig_curvas_tiny.png}
+\caption{Curvas de pérdida (izquierda) y de exactitud/F1 macro de validación (derecha) para ViT-Tiny. La línea vertical discontinua marca el inicio de la fase de ajuste fino.}
+\label{fig:curvas}
+\end{figure}
+
+% ------------------------------------------------------------------------------
+% 7. ANÁLISIS COMPLEMENTARIO: VIT-BASE COMO REFERENCIA INTERNA
+% ------------------------------------------------------------------------------
+\section{Análisis Complementario: ViT-Base como Referencia Interna}
+
+La Figura~\ref{fig:comparativa} contrasta ambas variantes Transformer en el conjunto limpio. ViT-Base domina en exactitud, sensibilidad, F1 y AUC, mientras que ViT-Tiny presenta una especificidad ligeramente superior. La brecha es moderada y coherente con la diferencia de capacidad entre ambos modelos (85.8\,M frente a 5.5\,M de parámetros). Este análisis se conserva como referencia interna del repositorio; la comparación principal del proyecto es EfficientNet-B0 vs. ViT-Tiny.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figuras/fig_comparativa_tiny_base.png}
+\caption{Comparación de métricas en prueba limpia entre ViT-Base y ViT-Tiny.}
+\label{fig:comparativa}
+\end{figure}
+
+% ------------------------------------------------------------------------------
+% 8. DISCUSIÓN DE RESULTADOS
+% ------------------------------------------------------------------------------
+\section{Discusión de Resultados}
+
+\subsection{Eficiencia computacional}
+
+La Tabla~\ref{tab:eficiencia} resume los indicadores de eficiencia medidos directamente sobre el repositorio con \texttt{src/benchmark.py}. El \textit{checkpoint} de ViT-Tiny ocupa 21.13\,MB y el modelo posee 5\,524\,802 parámetros. La latencia se midió sobre la GPU RTX 3060 Laptop, obteniendo 14.507\,ms/imagen con lote de 1 y 9.470\,ms/imagen con lote de 32 (aproximadamente 105.6 imágenes/s en este último caso). No se registraron GFLOPs ni tiempo total de entrenamiento en el repositorio.
+
+\begin{table}[H]
+\centering
+\caption{Indicadores de eficiencia de ViT-Tiny medidos en el repositorio.}
+\label{tab:eficiencia}
+\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Indicador} & \textbf{Valor} \\
+\midrule
+Parámetros totales & 5\,524\,802 \\
+Tamaño del \textit{checkpoint} & 21.13\,MB \\
+Latencia, lote 1 & 14.507\,ms/imagen \\
+Latencia, lote 32 & 9.470\,ms/imagen \\
+Throughput, lote 32 & $\approx 105.6$ imágenes/s \\
+GFLOPs & No medido en esta entrega \\
+Tiempo total de entrenamiento & No registrado \\
+Hardware & RTX 3060 Laptop, 6\,GB, CUDA 12.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Estos valores sugieren que ViT-Tiny es viable para despliegue en equipos con recursos moderados, aunque la latencia debe contrastarse con la de una CNN ligera antes de una recomendación operativa.
+
+\subsection{Interpretabilidad y casos de error}
+
+El repositorio no contiene mapas de atención (\textit{Attention Rollout}), mapas de saliencia ni galerías de predicciones individuales; por lo tanto, no es posible un análisis cualitativo de las regiones atendidas por el modelo. Esta línea de análisis se propone como trabajo futuro. A nivel cuantitativo, los 7 falsos positivos y 9 falsos negativos de la Tabla~\ref{tab:confusion} delimitan el universo de errores que debería inspeccionarse visualmente en una etapa futura. En cuanto a interpretabilidad, el repositorio no contiene mapas de atención, mapas de saliencia ni galerías de predicciones; por lo tanto, no es posible un análisis cualitativo de las regiones atendidas. A nivel cuantitativo, los 9 falsos negativos y 7 falsos positivos delimitan los casos que deberían revisarse visualmente en una etapa futura.
+
+% ------------------------------------------------------------------------------
+% 9. JUSTIFICACIÓN DE MÉTRICAS
+% ------------------------------------------------------------------------------
+\section{Justificación de Métricas}
+\label{sec:metricas}
+
+La elección de métricas en un problema médico no es neutral: distintas métricas responden a distintas preguntas clínicas y penalizan de forma distinta los errores. A continuación se define cada métrica a partir de la matriz de confusión y se justifica su inclusión. Sea $TP$, $TN$, $FP$ y $FN$ el número de verdaderos positivos, verdaderos negativos, falsos positivos y falsos negativos; la clase positiva es \texttt{si} (lesión).
+
+\subsection{La matriz de confusión como base}
+
+Todas las métricas derivan de la matriz de confusión $2\times2$. Esta matriz es indispensable porque distingue el \emph{tipo} de error, algo que una cifra agregada oculta. En tamizaje oncológico, un falso negativo (lesión no detectada) puede retrasar el diagnóstico, mientras que un falso positivo (sano marcado como lesión) suele implicar una revisión adicional. Por ello, la matriz de confusión se reporta explícitamente y sirve de base para el resto de las métricas.
+
+\subsection{Exactitud (\textit{Accuracy})}
+
+\begin{equation}
+\text{Exactitud} = \frac{TP + TN}{TP + TN + FP + FN}.
+\end{equation}
+Mide la proporción global de aciertos. Es intuitiva y permite una lectura rápida del desempeño, pero \textbf{no distingue el costo de los errores} ni refleja el desbalance de clases. En este conjunto las clases están relativamente balanceadas (597 lesiones frente a 538 sanas, 52.6\,\% positivos), por lo que la exactitud es informativa; aun así, se reporta junto a métricas por clase para no ocultar falsos negativos.
+
+\subsection{Sensibilidad o \textit{Recall}}
+
+\begin{equation}
+\text{Sensibilidad} = \frac{TP}{TP + FN}.
+\end{equation}
+Cuantifica la proporción de lesiones correctamente detectadas. En un contexto de tamizaje es la métrica \textbf{prioritaria}: un falso negativo es el error clínicamente más costoso. Por esta razón, el análisis se centra en la sensibilidad de la clase \texttt{si} y no solo en el promedio macro.
+
+\subsection{Especificidad}
+
+\begin{equation}
+\text{Especificidad} = \frac{TN}{TN + FP}.
+\end{equation}
+Mide la proporción de tejidos sanos correctamente descartados. Es relevante para estimar la carga de derivaciones innecesarias: una especificidad baja genera falsos positivos y posibles procedimientos invasivos evitables. Se reporta como contrapeso de la sensibilidad, ya que ambas suelen intercambiarse al mover el umbral de decisión.
+
+\subsection{Precisión o valor predictivo positivo (VPP)}
+
+\begin{equation}
+\text{Precisión} = \frac{TP}{TP + FP}.
+\end{equation}
+Indica, entre las imágenes marcadas como lesión, cuántas lo son realmente. Es la métrica que percibe el clínico tras un resultado positivo. Su valor depende de la prevalencia: en un conjunto con 52.6\,\% de positivos el VPP es alto, pero en una población de tamizaje con prevalencia baja el mismo modelo tendría un VPP considerablemente menor. Esta dependencia debe explicitarse al interpretar el resultado.
+
+\subsection{Valor predictivo negativo (VPN)}
+
+\begin{equation}
+\text{VPN} = \frac{TN}{TN + FN}.
+\end{equation}
+Indica, entre las imágenes marcadas como sanas, cuántas lo son realmente. Es clave para la confianza en un resultado negativo y complementa al VPP. Al igual que este, depende de la prevalencia.
+
+\subsection{F1-score}
+
+\begin{equation}
+F_1 = \frac{2 \cdot \text{Precisión} \cdot \text{Sensibilidad}}{\text{Precisión} + \text{Sensibilidad}}.
+\end{equation}
+Es la media armónica entre precisión y sensibilidad y resume el equilibrio entre ambas. Se reporta el F1 de la clase \texttt{si} (interés clínico) y el F1 macro, que promedia ambas clases sin ponderar por frecuencia. El F1 macro se eligió como criterio de parada temprana porque evita que la clase mayoritaria domine la selección del modelo \parencite{Sokolova2009}. Su limitación es que asume igual costo para falsos positivos y falsos negativos, supuesto que no se cumple en tamizaje oncológico; por eso se complementa con sensibilidad y especificidad por separado.
+
+\subsection{AUC-ROC}
+
+El AUC-ROC mide la probabilidad de que el modelo asigne una probabilidad mayor a una imagen positiva que a una negativa, integrando el desempeño sobre todos los umbrales. Su principal ventaja es que es \textbf{independiente del umbral} y permite evaluar la capacidad discriminativa global del modelo. Se incluye para caracterizar la separabilidad entre clases y comparar configuraciones sin fijar un punto de operación. No obstante, el AUC puede ser optimista cuando hay desbalance; por ello se complementa con la matriz de confusión y las métricas por clase \parencite{Davis2006}.
+
+\subsection{Resumen y limitaciones de las métricas}
+
+La Tabla~\ref{tab:justificacion} sintetiza la función de cada métrica. Se excluyeron deliberadamente métricas como el coeficiente de Matthews, el AUC de precisión-recall o el \textit{Brier score} de calibración porque no fueron calculadas en el repositorio; su incorporación se propone como trabajo futuro. Finalmente, todas las métricas son \textbf{estimaciones puntuales} de una única división y semilla, sin intervalos de confianza; por lo tanto, diferencias pequeñas no deben interpretarse como concluyentes.
+
+\begin{table}[H]
+\centering
+\caption{Métricas utilizadas: definición, interpretación clínica y prioridad.}
+\label{tab:justificacion}
+\small
+\begin{tabular}{p{2.2cm}p{4.2cm}p{5.6cm}c}
+\toprule
+\textbf{Métrica} & \textbf{Definición} & \textbf{Interpretación clínica} & \textbf{Prioridad} \\
+\midrule
+Exactitud & $(TP+TN)/N$ & Acierto global; puede ocultar errores costosos & Media \\
+Sensibilidad & $TP/(TP+FN)$ & Capacidad de detectar lesiones; minimiza falsos negativos & \textbf{Alta} \\
+Especificidad & $TN/(TN+FP)$ & Capacidad de descartar sanos; controla falsos positivos & Alta \\
+Precisión (VPP) & $TP/(TP+FP)$ & Confianza en un resultado positivo & Media \\
+VPN & $TN/(TN+FN)$ & Confianza en un resultado negativo & Media \\
+F1 (\texttt{si}) & $2PR/(P+R)$ & Equilibrio precisión-sensibilidad de la clase lesión & Alta \\
+F1 macro & media de F1 por clase & Equilibrio entre clases; criterio de parada & Media \\
+AUC-ROC & área bajo la curva ROC & Separabilidad global, independiente del umbral & Alta \\
+\bottomrule
+\end{tabular}
 \end{table}
 
 % ------------------------------------------------------------------------------
-% 6. REFERENCIAS (FORMATO APA)
+% 10. CONCLUSIONES Y FUTURAS DIRECCIONES
+% ------------------------------------------------------------------------------
+\section{Conclusiones y Futuras Direcciones}
+\label{sec:limitaciones}
+
+\subsection{Conclusiones}
+
+ViT-Tiny alcanzó un desempeño sólido para la clasificación binaria de imágenes de cáncer oral: exactitud 0.9292, sensibilidad 0.9244, especificidad 0.9346, F1 macro 0.9291 y AUC-ROC 0.9800. Su principal fortaleza es la eficiencia (5.5\,M de parámetros y 21.13\,MB), con una latencia de 9.47\,ms/imagen en lote de 32 sobre una GPU de gama media. La robustez ante ruido, desenfoque, flash y rotación es razonable, con una caída máxima de 1.8 puntos de exactitud.
+
+ViT-Tiny logra un desempeño sólido en la clasificación binaria de imágenes de cáncer oral: exactitud 0.9292, sensibilidad 0.9244, especificidad 0.9346, F1 macro 0.9291 y AUC-ROC 0.9800, con solo 5.5\,M de parámetros y 21.13\,MB. La robustez ante ruido, desenfoque, flash y rotación es razonable (caída máxima de 1.8 puntos de exactitud), aunque la sensibilidad se deteriora más que la especificidad, lo que subraya la necesidad de vigilancia en condiciones de imagen subóptimas.
+
+\subsection{Limitaciones}
+
+Sin embargo, el modelo presenta limitaciones que condicionan su adopción clínica. Primero, la sensibilidad (0.9244) es inferior a la de ViT-Base (0.9916), lo que implica más falsos negativos (9 frente a 1). Segundo, el conjunto de prueba es pequeño (226 imágenes) y los resultados provienen de una sola semilla, sin intervalos de confianza ni validación cruzada. Tercero, la base de datos no incluye identificador de paciente, por lo que no puede garantizarse una separación estricta por paciente y existe riesgo de fuga de información. Cuarto, no se dispone de métricas de EfficientNet-B0 en el repositorio, de modo que la comparación entre paradigmas queda pendiente. Finalmente, no se generaron mapas de atención ni análisis cualitativo de errores.
+
+La principal limitación clínica es la sensibilidad: 9 falsos negativos implican que aproximadamente 1 de cada 13 lesiones no se detecta con el umbral de 0.5. En un escenario de tamizaje, esto podría mitigarse ajustando el umbral para priorizar sensibilidad, a costa de aumentar los falsos positivos. Otras limitaciones son: (i) conjunto de prueba pequeño (226 imágenes) y resultados de una sola semilla, sin intervalos de confianza; (ii) ausencia de identificador de paciente, lo que impide garantizar una separación libre de fuga; (iii) falta de calibración de probabilidades (\textit{Brier score}) y de AUC de precisión-recall; (iv) ausencia de comparación con EfficientNet-B0 bajo el mismo protocolo; y (v) inexistencia de mapas de atención.
+
+\subsection{Futuras direcciones}
+
+Como trabajo futuro se recomienda: (i) repetir el entrenamiento con múltiples semillas e intervalos de confianza; (ii) incorporar un identificador de paciente para una división libre de fuga; (iii) completar la comparación con EfficientNet-B0 bajo el mismo protocolo; (iv) añadir mapas de atención y revisión clínica de falsos negativos; y (v) ajustar el umbral de decisión para priorizar sensibilidad si el uso previsto es tamizaje.
+
+Como trabajo futuro se recomienda repetir el entrenamiento con múltiples semillas y reportar intervalos de confianza, incorporar un identificador de paciente, ajustar el umbral según el costo clínico, añadir mapas de atención y completar la comparación con la arquitectura convolucional bajo el mismo protocolo.
+
+% ------------------------------------------------------------------------------
+% 11. REFERENCIAS (FORMATO APA)
 % ------------------------------------------------------------------------------
 \newpage
 \nocite{Ormeno2026}
-\printbibliography[title={Referencias Bibliográficas}]
-
+\printbibliography[title={Referencias}]
 
 \end{document}

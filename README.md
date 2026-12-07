@@ -1,7 +1,9 @@
-# ViT (Base / Tiny) - Clasificación de cáncer oral
+# Clasificación de cáncer oral: EfficientNet-B0 vs ViT-Tiny
 
-Pipeline de entrenamiento y evaluación de Vision Transformers (`vit_base_patch16_224`
-y `vit_tiny_patch16_224`, mediante `timm`) sobre `dataset.db` y `test_robustez.db`.
+Documento final: `docs/main.pdf` (comparación entre EfficientNet-B0 y ViT-Tiny).
+El repositorio conserva además el pipeline de evaluación de los Vision
+Transformers (`vit_base_patch16_224` y `vit_tiny_patch16_224`, mediante `timm`)
+sobre `dataset.db` y `test_robustez.db`, y los informes técnicos previos como respaldo.
 
 ## Estructura
 ```
@@ -15,7 +17,7 @@ src/
   make_figures.py, make_figures_tiny.py  # figuras de los informes
 models/           # checkpoints
 results/          # métricas, historial y tablas por variante
-docs/             # informes LaTeX, figuras y referencias.bib
+docs/             # main.tex/pdf (entrega final), informes de respaldo, figuras y referencias.bib
 config_base.json, config_tiny.json  # hiperparámetros
 ```
 
@@ -62,17 +64,20 @@ experimentos:
    `models/vit_base_best.pt` y `models/vit_tiny_best.pt`, o solicita los
    checkpoints a los autores.
 
-## Informes LaTeX
+## Documento LaTeX
+El entregable final es `docs/main.tex` → `docs/main.pdf`, que integra todo el
+contenido de los informes anteriores. Los archivos `main_vit_tiny.tex`,
+`informe_vit_tiny.tex` e `informe_vit_tiny_metricas.tex` se conservan como
+respaldo histórico; no constituyen la entrega final.
+
 Las citas usan APA 7 (`biblatex`) con la bibliografía en `docs/referencias.bib`.
 `latexmk` requiere Perl (no instalado aquí), así que se compila manualmente.
-Desde `docs/`, para cada archivo (`main`, `main_vit_tiny`, `informe_vit_tiny`,
-`informe_vit_tiny_metricas`):
+Desde `docs/`:
 ```bash
-pdflatex -interaction=nonstopmode archivo.tex
-biber archivo
-pdflatex -interaction=nonstopmode archivo.tex
-pdflatex -interaction=nonstopmode archivo.tex
+pdflatex -interaction=nonstopmode main.tex
+biber main
+pdflatex -interaction=nonstopmode main.tex
+pdflatex -interaction=nonstopmode main.tex
 ```
-Los PDF resultantes son `main.pdf`, `main_vit_tiny.pdf`,
-`informe_vit_tiny.pdf` (que se entrega como `informe_vit_tiny_base.pdf`) e
-`informe_vit_tiny_metricas.pdf`.
+El resultado es `docs/main.pdf`. Para regenerar los informes de respaldo se
+aplica el mismo procedimiento con el nombre de archivo correspondiente.

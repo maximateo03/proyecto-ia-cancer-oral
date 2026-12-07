@@ -147,8 +147,8 @@ considerablemente más lento.
 1. Clonar el repositorio y acceder a su directorio:
 
    ```bash
-   git clone https://github.com/<usuario>/<repo>.git
-   cd <repo>
+   git clone https://github.com/maximateo03/proyecto-ia-cancer-oral.git
+   cd proyecto-ia-cancer-oral
    ```
 
 2. Crear y activar un entorno virtual:
@@ -248,19 +248,18 @@ pdflatex -interaction=nonstopmode main.tex
 ### Artefactos
 
 Las bases de datos y los checkpoints superan el límite de 100 MB por archivo de
-Git, por lo que se distribuyen como archivos adjuntos de la release `v1.0.0`,
-disponible en `https://github.com/<usuario>/<repo>/releases/tag/v1.0.0`:
+Git, por lo que se distribuyen como archivos adjuntos de la
+[release `v1.0.0`](https://github.com/maximateo03/proyecto-ia-cancer-oral/releases/tag/v1.0.0):
 
 | Artefacto | Tamaño | Función |
 |---|---:|---|
-| `dataset.db` | 177 MB | Imágenes y splits train/val/test |
-| `test_robustez.db` | 78 MB | 226 imágenes × 5 distorsiones |
-| `vit_tiny_best.pt` | 21 MB | Checkpoint de ViT-Tiny |
-| `vit_base_best.pt` | 327 MB | Checkpoint de ViT-Base |
+| [`dataset.db`](https://github.com/maximateo03/proyecto-ia-cancer-oral/releases/download/v1.0.0/dataset.db) | 177 MB | Imágenes y splits train/val/test |
+| [`test_robustez.db`](https://github.com/maximateo03/proyecto-ia-cancer-oral/releases/download/v1.0.0/test_robustez.db) | 78 MB | 226 imágenes × 5 distorsiones |
+| [`vit_tiny_best.pt`](https://github.com/maximateo03/proyecto-ia-cancer-oral/releases/download/v1.0.0/vit_tiny_best.pt) | 21 MB | Checkpoint de ViT-Tiny |
+| [`vit_base_best.pt`](https://github.com/maximateo03/proyecto-ia-cancer-oral/releases/download/v1.0.0/vit_base_best.pt) | 327 MB | Checkpoint de ViT-Base |
 | `efficientnet_b0_best.pt` | ~16 MB | Checkpoint de EfficientNet-B0 (pendiente) |
 
-Sustituir `<usuario>` y `<repo>` por los valores del repositorio. Descarga
-completa:
+Descarga completa:
 
 ```bash
 gh release download v1.0.0 --dir artefactos

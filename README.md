@@ -446,10 +446,11 @@ resumen en `results/<modelo>/robustness.{json,csv}`.
 
 ## Autores
 
-- **<Nombre Apellido>** — <rol>
-- **<Nombre Apellido>** — <rol>
+- **Maximiliano Mateo Carvajal** — `maximiliano.mateo@alumno.uvm.cl`
+- **Marcelo Guzmán** — `marcelo.guzman@alumno.uvm.cl`
 
-Proyecto desarrollado para <asignatura / curso>, <institución>, <año>.
+Proyecto desarrollado para **Proyecto Inteligencia Artificial**, Universidad Viña
+del Mar, Escuela de Ingeniería y Negocios, 2026.
 
 ---
 
@@ -458,9 +459,9 @@ Proyecto desarrollado para <asignatura / curso>, <institución>, <año>.
 ```bibtex
 @misc{cancer_oral_cnn_vit_2026,
   title  = {Detección de cáncer oral: EfficientNet-B0 vs ViT-Tiny},
-  author = {<Autores>},
+  author = {Carvajal, Maximiliano Mateo and Guzmán, Marcelo},
   year   = {2026},
-  url    = {https://github.com/<usuario>/<repo>}
+  url    = {https://github.com/maximateo03/proyecto-ia-cancer-oral}
 }
 ```
 

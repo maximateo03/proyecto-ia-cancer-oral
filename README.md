@@ -1,86 +1,59 @@
-# Detección de cáncer oral: EfficientNet-B0 vs ViT-Tiny
+# Clasificación de cáncer oral: EfficientNet-B0 vs ViT-Tiny
 
-[![Python](https://img.shields.io/badge/Python-3.11-blue)](https://www.python.org/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C)](https://pytorch.org/)
-[![timm](https://img.shields.io/badge/timm-1.x-2C8EBB)](https://github.com/huggingface/pytorch-image-models)
-[![Estado](https://img.shields.io/badge/estado-completo-brightgreen)](#)
-[![Licencia](https://img.shields.io/badge/licencia-académica-lightgrey)](#licencia)
+Este repositorio compara una red neuronal convolucional (EfficientNet-B0) y un
+Vision Transformer compacto (ViT-Tiny) en la clasificación binaria de imágenes
+clínicas de la cavidad oral. La clase positiva (`si`) corresponde a lesión y la
+clase negativa (`no`) a tejido sano. Se incluye además ViT-Base como referencia
+interna del repositorio.
 
-Comparación sistemática entre una CNN (EfficientNet-B0) y un Vision Transformer
-compacto (ViT-Tiny) para la clasificación binaria de imágenes clínicas de la
-cavidad oral (lesión `si` vs. tejido sano `no`), incluyendo evaluación de robustez
-ante distorsiones de captura y benchmark de eficiencia computacional.
-
-> **Aviso clínico:** este proyecto es de carácter académico. Los modelos son
-> herramientas de apoyo y **no sustituyen** el diagnóstico de un profesional de
-> la salud.
-
----
-
-## Tabla de contenidos
-
-- [Descripción](#descripción)
-- [Pregunta de investigación e hipótesis](#pregunta-de-investigación-e-hipótesis)
-- [Resultados principales](#resultados-principales)
-- [Pipeline](#pipeline)
-- [Estructura del repositorio](#estructura-del-repositorio)
-- [Instalación](#instalación)
-- [Datos](#datos)
-- [Uso](#uso)
-- [Configuración experimental](#configuración-experimental)
-- [Metodología](#metodología)
-- [Robustez](#robustez)
-- [Reproducibilidad](#reproducibilidad)
-- [Documentación](#documentación)
-- [Limitaciones](#limitaciones)
-- [Trabajo futuro](#trabajo-futuro)
-- [Autores](#autores)
-- [Citación](#citación)
-- [Licencia](#licencia)
-
----
-
-## Descripción
-
-La detección temprana del cáncer oral es determinante para la supervivencia del
-paciente. En visión por computadora conviven dos paradigmas: las **redes
-convolucionales (CNN)**, que explotan la localidad espacial y la textura, y los
-**Vision Transformers (ViT)**, que modelan relaciones globales mediante
-autoatención.
-
-Este repositorio implementa y compara ambos enfoques bajo un mismo pipeline de
-datos, preprocesamiento, entrenamiento y evaluación:
-
-| Rol | Arquitectura | Backbone (`timm`) |
-|---|---|---|
-| Comparación principal | CNN | `efficientnet_b0` |
-| Comparación principal | Vision Transformer compacto | `vit_tiny_patch16_224` |
-| Referencia interna | Vision Transformer | `vit_base_patch16_224` |
-
-Los tres modelos se entrenan con pesos preinicializados en ImageNet y
-fine-tuning supervisado, y se evalúan con métricas orientadas al costo clínico
-asociado a falsos negativos y falsos positivos.
-
----
+El proyecto tiene fines académicos. Los modelos son herramientas de apoyo y no
+sustituyen el diagnóstico de un profesional de la salud.
 
 ## Pregunta de investigación e hipótesis
 
-**Pregunta:** ¿existen casos en los que EfficientNet-B0 supere a ViT-Tiny al
+**Pregunta.** ¿Existen casos en los que EfficientNet-B0 supere a ViT-Tiny al
 clasificar imágenes de cáncer oral?
 
-**Hipótesis:** ViT-Tiny lidera la clasificación gracias a su comprensión
-contextual de la forma y la estructura de la imagen. La comparación se realiza con
-exactitud, sensibilidad, especificidad, precisión, F1 macro y AUC-ROC.
+**Hipótesis.** ViT-Tiny obtiene un mejor desempeño gracias a su modelado
+contextual de la forma y la estructura de la imagen. La comparación se realiza
+con exactitud, sensibilidad, especificidad, precisión, F1 macro y AUC-ROC.
 
----
+## Estado del proyecto
 
-## Resultados principales
+| Componente | Estado |
+|---|---|
+| ViT-Tiny | Implementado y evaluado |
+| ViT-Base | Implementado y evaluado como referencia interna |
+| EfficientNet-B0 | Pipeline en implementación; resultados pendientes |
+| Evaluación de robustez | Implementada |
+| Benchmark de eficiencia | Implementado para ViT-Tiny |
+
+Los valores de EfficientNet-B0 se incorporarán a las tablas cuando finalice su
+entrenamiento. La documentación conserva la arquitectura y la configuración
+previstas, pero no reporta métricas hasta que existan los artefactos en
+`results/efficientnet_b0/`.
+
+## Metodología
+
+Los modelos se inicializan con pesos preentrenados en ImageNet y se ajustan en
+dos fases: tres épocas con el backbone congelado y hasta 25 épocas de ajuste fino
+con AdamW, tasas de aprendizaje diferenciadas y planificador coseno. Se monitoriza
+el F1 macro de validación y se aplica parada temprana con paciencia de cinco
+épocas. El preprocesamiento redimensiona el lado corto a 256 píxeles, recorta a
+224×224 y normaliza con la media y desviación de ImageNet; el entrenamiento añade
+volteo horizontal y `ColorJitter`.
+
+La evaluación reporta exactitud, sensibilidad, especificidad, precisión, F1 macro
+y AUC-ROC. Se adopta la clase `si` como positiva porque el costo clínico de un
+falso negativo es mayor que el de un falso positivo.
+
+## Resultados
 
 ### Conjunto de prueba limpio (n = 226)
 
-| Métrica | EfficientNet-B0 | ViT-Tiny | ViT-Base (ref.) |
+| Métrica | EfficientNet-B0 | ViT-Tiny | ViT-Base |
 |---|---:|---:|---:|
-| Parámetros | ~4.0 M | 5.5 M | 85.8 M |
+| Parámetros | 4.0 M | 5.5 M | 85.8 M |
 | Exactitud | — | 0.9292 | 0.9513 |
 | F1 macro | — | 0.9291 | 0.9509 |
 | Sensibilidad (`si`) | — | 0.9244 | 0.9916 |
@@ -89,12 +62,9 @@ exactitud, sensibilidad, especificidad, precisión, F1 macro y AUC-ROC.
 | AUC-ROC | — | 0.9800 | 0.9927 |
 | Mejor F1 de validación | — | 0.9375 | 0.9551 |
 
-> Las celdas `—` se completan con `results/efficientnet_b0/test_metrics.json`.
-> La tabla puede regenerarse con `python src/make_tables.py`.
-
 ### Robustez (exactitud por distorsión)
 
-| Distorsión | EfficientNet-B0 | ViT-Tiny | ViT-Base (ref.) |
+| Distorsión | EfficientNet-B0 | ViT-Tiny | ViT-Base |
 |---|---:|---:|---:|
 | Limpio | — | 0.9204 | 0.9381 |
 | Ruido moderado (12 dB SNR) | — | 0.9071 | 0.9336 |
@@ -104,112 +74,22 @@ exactitud, sensibilidad, especificidad, precisión, F1 macro y AUC-ROC.
 
 ### Eficiencia computacional
 
-| Indicador | EfficientNet-B0 | ViT-Tiny | ViT-Base (ref.) |
+| Indicador | EfficientNet-B0 | ViT-Tiny | ViT-Base |
 |---|---:|---:|---:|
-| Parámetros totales | ~4.0 M | 5 524 802 | 85.8 M |
+| Parámetros totales | 4 010 110 | 5 524 802 | 85 800 194 |
 | Tamaño del checkpoint | — | 21.13 MB | 327.3 MB |
 | Latencia, lote 1 | — | 14.507 ms/img | — |
 | Latencia, lote 32 | — | 9.470 ms/img | — |
 | Throughput, lote 32 | — | ~105.6 img/s | — |
 
-Medición sobre NVIDIA RTX 3060 Laptop (6 GB), CUDA 12.4.
-
----
-
-## Pipeline
-
-```mermaid
-flowchart LR
-    A[dataset.db<br/>SQLite + blobs] --> B[PyTorch Dataset]
-    B --> C[Preprocesamiento<br/>256 → 224 + ImageNet norm]
-    C --> D[Entrenamiento 2 fases<br/>cabeza → fine-tuning]
-    D --> E[Checkpoints<br/>models/*.pt]
-    E --> F[Evaluación test limpio]
-    E --> G[Evaluación robustez<br/>test_robustez.db]
-    E --> H[Benchmark<br/>params / latencia]
-    F & G & H --> I[results/]
-    I --> J[Figuras y tablas]
-    J --> K[docs/main.pdf]
-```
-
-1. Lectura de imágenes almacenadas como BLOB en SQLite.
-2. Preprocesamiento a 224×224 con normalización ImageNet.
-3. Entrenamiento en dos fases: warm-up de la cabeza y fine-tuning completo.
-4. Evaluación en test limpio y en cinco condiciones de distorsión.
-5. Medición de eficiencia (parámetros, tamaño, latencia, throughput).
-6. Generación automática de figuras, tablas e informes.
-
----
-
-## Estructura del repositorio
-
-```
-.
-├── src/
-│   ├── dataset.py            # SQLite -> PyTorch Dataset
-│   ├── transforms.py         # resize, crop, augmentación, normalización
-│   ├── model.py              # construcción de modelos con timm
-│   ├── train.py              # 2 fases + early stopping + checkpoints
-│   ├── evaluate.py           # test limpio + robustez -> JSON/CSV
-│   ├── benchmark.py          # parámetros, tamaño, latencia y throughput
-│   ├── make_figures.py       # figuras comparativas
-│   ├── make_figures_tiny.py  # figuras específicas de ViT-Tiny
-│   └── make_tables.py        # tablas de resultados en Markdown/LaTeX
-├── notebooks/
-│   ├── EDA_cáncer_oral.ipynb        # análisis exploratorio completo
-│   └── EDA_cáncer_oral_local.ipynb  # EDA sobre dataset local
-├── models/
-│   ├── efficientnet_b0_best.pt
-│   ├── vit_tiny_best.pt
-│   └── vit_base_best.pt
-├── results/
-│   ├── efficientnet_b0/      # test_metrics, robustness, train_history
-│   ├── vit_tiny/
-│   └── vit_base/
-├── docs/
-│   ├── main.tex / main.pdf
-│   ├── informe_vit_base.tex / .pdf
-│   ├── referencias.bib
-│   └── figuras/
-├── config_efficientnet.json
-├── config_tiny.json
-├── config_base.json
-├── requirements.txt
-├── MODEL_CARD.md
-└── README.md
-```
-
----
-
-## Instalación
-
-Requisitos: Python 3.11 y, opcionalmente, una GPU compatible con CUDA.
-
-```bash
-git clone https://github.com/<usuario>/<repo>.git
-cd <repo>
-
-python -m venv .venv
-# Windows
-.venv\Scripts\activate
-# Linux / macOS
-source .venv/bin/activate
-
-pip install -r requirements.txt
-```
-
-Para GPU, instala previamente la rueda de PyTorch correspondiente a tu versión de
-CUDA desde <https://pytorch.org>. El entorno sin CUDA funciona, pero el
-entrenamiento es considerablemente más lento.
-
-Dependencias principales: `torch`, `torchvision`, `timm`, `numpy`, `pillow`,
-`scikit-learn`, `matplotlib`, `pandas`.
-
----
+Las mediciones corresponden a una NVIDIA RTX 3060 Laptop (6 GB) con CUDA 12.4.
+La latencia incluye carga, decodificación y preprocesamiento de la imagen, por lo
+que representa el costo extremo a extremo y no solo el tiempo de inferencia.
 
 ## Datos
 
-Origen: [Oral Cancer Images for Classification — Kaggle](https://www.kaggle.com/datasets/muhammadatef/oral-cancer-images-for-classification).
+El conjunto de origen es
+[Oral Cancer Images for Classification](https://www.kaggle.com/datasets/muhammadatef/oral-cancer-images-for-classification).
 
 | Subconjunto | Clase `no` | Clase `si` | Total |
 |---|---:|---:|---:|
@@ -218,257 +98,262 @@ Origen: [Oral Cancer Images for Classification — Kaggle](https://www.kaggle.co
 | Prueba | 107 | 119 | 226 |
 | **Total** | **538** | **597** | **1 135** |
 
-Las imágenes presentan resoluciones heterogéneas (desde 90×89 hasta 9 248×6 936)
-y formatos JPEG, PNG, JFIF y WebP.
+Las imágenes presentan resoluciones heterogéneas (desde 90×89 hasta
+9 248×6 936 píxeles) y formatos JPEG, PNG, JFIF y WebP. La base no incluye un
+identificador de paciente, por lo que la división es a nivel de imagen.
 
-### Bases SQLite esperadas
+### Bases SQLite
 
-`dataset.db`, tabla `imagenes`:
+`dataset.db` contiene la tabla `imagenes` con `id`, `etiqueta` (`si`/`no`),
+`label_num` (`1`/`0`), `conjunto` (`train`/`val`/`test`), `nombre_archivo` y
+`datos_blob`. `test_robustez.db` contiene la tabla `test_aumentado` con `id`,
+`id_original`, `tipo_distorsion`, `etiqueta`, `label_num`, `nombre_archivo` y
+`datos_blob`.
 
-| Columna | Descripción |
-|---|---|
-| `datos_blob` | imagen codificada (BLOB) |
-| `label_num` | etiqueta binaria (`0` = no, `1` = si) |
-| `conjunto` | `train`, `val` o `test` |
+Las cinco condiciones son `1_limpio`, `2_ruido_moderado_12dB`,
+`3_desenfoque_foco`, `4_reflejo_flash` y `5_angulo_rotacion`.
 
-`test_robustez.db`, tabla `test_aumentado`:
+## Estructura del repositorio
 
-| Columna | Descripción |
-|---|---|
-| `datos_blob` | imagen distorsionada (BLOB) |
-| `label_num` | etiqueta binaria |
-| `tipo_distorsion` | nombre de la condición |
+```text
+.
+├── src/                  # pipeline (ver src/README.md)
+├── notebooks/            # análisis exploratorio
+├── models/               # checkpoints (no versionados)
+├── results/              # métricas e historiales
+├── docs/                 # informe, figuras y referencias
+├── data/split_manifest.csv
+├── config_base.json
+├── config_tiny.json
+├── requirements.txt
+├── CONFIGS.md
+└── README.md
+```
 
-Distorsiones evaluadas: `1_limpio`, `2_ruido_moderado_12dB`,
-`3_desenfoque_foco`, `4_reflejo_flash`, `5_angulo_rotacion`.
+La explicación detallada de cada módulo está en [`src/README.md`](src/README.md)
+y la de los hiperparámetros en [`CONFIGS.md`](CONFIGS.md).
 
-> Las bases y los checkpoints no se versionan por superar el límite de 100 MB de
-> GitHub. Consulta [Reproducibilidad](#reproducibilidad).
+## Instalación
 
----
+### Requisitos
+
+Se requiere Python 3.11. El entorno de referencia utiliza PyTorch 2.6.0,
+torchvision 0.21.0 y timm 1.0.31 sobre una GPU NVIDIA RTX 3060 de 6 GB con
+CUDA 12.4. El proyecto también funciona en CPU, aunque el entrenamiento es
+considerablemente más lento.
+
+### Procedimiento
+
+1. Clonar el repositorio y acceder a su directorio:
+
+   ```bash
+   git clone https://github.com/<usuario>/<repo>.git
+   cd <repo>
+   ```
+
+2. Crear y activar un entorno virtual:
+
+   ```bash
+   python -m venv venv
+   # Windows
+   venv\Scripts\activate
+   # Linux / macOS
+   source venv/bin/activate
+   ```
+
+3. Instalar PyTorch antes que el resto de dependencias, para evitar que pip
+   instale la versión CPU por defecto:
+
+   ```bash
+   # GPU con CUDA 12.4
+   pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cu124
+   # CPU
+   pip install torch==2.6.0 torchvision==0.21.0 --index-url https://download.pytorch.org/whl/cpu
+   ```
+
+4. Instalar las dependencias restantes:
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+5. Verificar la instalación:
+
+   ```bash
+   python -c "import torch; print(torch.__version__, torch.cuda.is_available())"
+   python -c "import timm, sklearn, matplotlib, pandas, PIL; print('OK')"
+   ```
+
+6. Colocar `dataset.db`, `test_robustez.db` y los checkpoints según la sección
+   [Reproducibilidad](#reproducibilidad).
+
+Si `torch.cuda.is_available()` devuelve `False` en un equipo con GPU, reinstalar
+la rueda CUDA con `--force-reinstall`. En Windows, si la activación del entorno
+está bloqueada, ejecutar `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`.
 
 ## Uso
 
-Todos los comandos se ejecutan desde la raíz del proyecto.
+Los comandos se ejecutan desde la raíz del repositorio.
 
 ### Entrenamiento
 
 ```bash
-# EfficientNet-B0 (comparación principal)
-python src/train.py --config config_efficientnet.json
-
-# ViT-Tiny (comparación principal)
 python src/train.py --config config_tiny.json
-
-# ViT-Base (referencia interna)
 python src/train.py --config config_base.json
 ```
 
-En Windows con el entorno virtual:
-
-```powershell
-venv\Scripts\python.exe src/train.py --config config_tiny.json
-```
-
-El entrenamiento guarda el mejor checkpoint según F1 macro de validación en
-`models/` y el historial en `results/<modelo>/train_history.json`.
+El mejor checkpoint se guarda en `models/` y el historial en
+`results/<modelo>/train_history.json`. Cuando finalice la implementación de
+EfficientNet-B0 se añadirá `config_efficientnet.json` y el comando será análogo.
 
 ### Evaluación
 
 ```bash
-python src/evaluate.py --config config_efficientnet.json
 python src/evaluate.py --config config_tiny.json
 python src/evaluate.py --config config_base.json
 ```
 
-Genera por modelo:
+Genera `test_metrics.json`, `robustness.csv` y `robustness.json` en
+`results/<modelo>/`.
 
-- `test_metrics.json` — métricas en test limpio y matriz de confusión.
-- `robustness.json` / `robustness.csv` — métricas por distorsión.
-
-### Benchmark de eficiencia
+### Benchmark
 
 ```bash
-python src/benchmark.py --config config_efficientnet.json
-python src/benchmark.py --config config_tiny.json
+python src/benchmark.py
 ```
 
-Reporta parámetros totales/entrenables, tamaño del checkpoint, latencia con lote
-1 y 32, throughput y dispositivo utilizado.
+Actualmente lee `config_tiny.json`; la opción `--config` se incorporará junto con
+EfficientNet-B0.
 
-### Figuras y tablas
+### Figuras y documento
 
 ```bash
 python src/make_figures.py
 python src/make_figures_tiny.py
-python src/make_tables.py
-```
-
-### Análisis exploratorio
-
-```bash
 jupyter lab notebooks/
 ```
 
-`EDA_cáncer_oral.ipynb` incluye distribución de clases, resolución de imágenes,
-formatos, visualización de ejemplos y análisis de la división train/val/test.
-
-### Documentos LaTeX
-
-Desde `docs/` (requiere TeX Live y `biber`):
+La compilación del informe se realiza desde `docs/` con `pdflatex` y `biber`:
 
 ```bash
+cd docs
 pdflatex -interaction=nonstopmode main.tex
 biber main
 pdflatex -interaction=nonstopmode main.tex
 pdflatex -interaction=nonstopmode main.tex
 ```
 
----
-
-## Configuración experimental
-
-| Hiperparámetro | EfficientNet-B0 | ViT-Tiny | ViT-Base |
-|---|---|---|---|
-| Entrada | 224×224×3 | 224×224×3 | 224×224×3 |
-| Preentrenamiento | ImageNet | ImageNet | ImageNet |
-| Optimizador | AdamW | AdamW | AdamW |
-| LR fase 1 (cabeza) | 1e-3 | 1e-3 | 1e-3 |
-| LR fase 2 (backbone / cabeza) | 1e-5 / 1e-4 | 1e-5 / 1e-4 | 1e-5 / 1e-4 |
-| Weight decay | 0.05 | 0.05 | 0.05 |
-| Scheduler | CosineAnnealingLR | CosineAnnealingLR | CosineAnnealingLR |
-| Épocas fase 1 / fase 2 | 3 / 25 | 3 / 25 | 3 / 25 |
-| Batch size | 32 | 32 | 16 |
-| Early stopping | paciencia 5 (F1 macro) | paciencia 5 (F1 macro) | paciencia 5 (F1 macro) |
-| Semilla | 42 | 42 | 42 |
-
-Los valores exactos viven en los archivos `config_*.json`.
-
-### Aumento de datos (entrenamiento)
-
-- Resize del lado corto a 256 px.
-- Random crop 224×224.
-- Volteo horizontal (p = 0.5).
-- ColorJitter: brillo/contraste/saturación 0.1, tono 0.05.
-- Normalización ImageNet: μ = (0.485, 0.456, 0.406), σ = (0.229, 0.224, 0.225).
-
-En validación, prueba y robustez se usa center crop y no se aplica aumento.
-
----
-
-## Metodología
-
-- **Entrenamiento en dos fases.** Fase 1: backbone congelado, solo la cabeza
-  (3 épocas, lr 1e-3). Fase 2: fine-tuning completo con lr diferencial y cosine
-  annealing, monitoreando F1 macro de validación.
-- **Pérdida.** Entropía cruzada, sin pesos de clase.
-- **Selección del modelo.** Mejor F1 macro de validación; parada temprana con
-  paciencia de 5 épocas.
-- **Métricas.** Exactitud, sensibilidad, especificidad, precisión, F1 macro,
-  F1/precisión/recall de la clase positiva y AUC-ROC, derivadas de la matriz de
-  confusión. La clase positiva es `si` (lesión).
-- **Robustez.** Evaluación de las 226 imágenes de prueba bajo cinco condiciones
-  de captura simuladas.
-
-Las fórmulas y la justificación clínica de cada métrica están en `docs/main.pdf`.
-
----
-
-## Robustez
-
-| Distorsión | Descripción |
-|---|---|
-| `1_limpio` | Imagen original de prueba |
-| `2_ruido_moderado_12dB` | Ruido aditivo con SNR de 12 dB |
-| `3_desenfoque_foco` | Desenfoque de foco |
-| `4_reflejo_flash` | Reflejo especular por flash |
-| `5_angulo_rotacion` | Rotación de ángulo |
-
-Los resultados se reportan con las mismas métricas que el test limpio y se
-resumen en `results/<modelo>/robustness.{json,csv}`.
-
----
-
 ## Reproducibilidad
 
-- **Semilla global:** 42.
-- **Hardware de referencia:** NVIDIA RTX 3060 Laptop (6 GB), CUDA 12.4.
-- **Checkpoints:** `models/efficientnet_b0_best.pt`, `models/vit_tiny_best.pt`,
-  `models/vit_base_best.pt`.
-- **Resultados:** `results/efficientnet_b0/`, `results/vit_tiny/`,
-  `results/vit_base/`.
-- **Datos:** no versionados. Para reproducir:
+### Artefactos
 
-  1. Descarga el conjunto desde Kaggle y construye `dataset.db` con la tabla
-     `imagenes` y los splits descritos arriba.
-  2. Coloca `test_robustez.db` con la tabla `test_aumentado`.
-  3. Ejecuta entrenamiento, evaluación y benchmark con los comandos de [Uso](#uso).
+Las bases de datos y los checkpoints superan el límite de 100 MB por archivo de
+Git, por lo que se distribuyen como archivos adjuntos de la release `v1.0.0`,
+disponible en `https://github.com/<usuario>/<repo>/releases/tag/v1.0.0`:
 
-  Alternativamente, solicita las bases y checkpoints a los autores.
+| Artefacto | Tamaño | Función |
+|---|---:|---|
+| `dataset.db` | 177 MB | Imágenes y splits train/val/test |
+| `test_robustez.db` | 78 MB | 226 imágenes × 5 distorsiones |
+| `vit_tiny_best.pt` | 21 MB | Checkpoint de ViT-Tiny |
+| `vit_base_best.pt` | 327 MB | Checkpoint de ViT-Base |
+| `efficientnet_b0_best.pt` | ~16 MB | Checkpoint de EfficientNet-B0 (pendiente) |
 
----
+Sustituir `<usuario>` y `<repo>` por los valores del repositorio. Descarga
+completa:
+
+```bash
+gh release download v1.0.0 --dir artefactos
+```
+
+Los SHA-256 de referencia son:
+
+```text
+dataset.db                 3B796995EAABBB68B0669C468C9F68BDABF1B15B52C7CBDF6E46089A9AD39A70
+test_robustez.db           59664D32044956951D0327ACB2C6B428D3E069669625EC8BBD831B3CCEE98B5B
+vit_base_best.pt           27A941FCA3C5CF0BB9D9D37EAF8E7EC64D4674D77C8DE323F57E44C8AF489BE2
+vit_tiny_best.pt           D1F14E9EC7E1A942443289CA8F3EDAFFF3A5AFF2BA5E54A1A8B0716980EDE8BD
+```
+
+### Ruta A — reproducción exacta
+
+1. Descargar los artefactos y copiarlos a la raíz y a `models/`.
+2. Verificar la integridad:
+
+   ```powershell
+   Get-FileHash dataset.db,test_robustez.db,models\*.pt -Algorithm SHA256
+   ```
+
+3. Reproducir las métricas publicadas:
+
+   ```bash
+   python src/evaluate.py --config config_tiny.json
+   python src/evaluate.py --config config_base.json
+   ```
+
+   Con los mismos checkpoints y las mismas bases, `evaluate.py` es
+   determinista: los valores deben coincidir con `results/`.
+
+### Ruta B — reconstrucción desde el conjunto original
+
+El conjunto debe descargarse de Kaggle y organizarse en `data/raw/no/` y
+`data/raw/si/`. La división utilizada es estratificada, con semilla 42 y tamaños
+exactos de 797, 112 y 226 imágenes.
+
+El repositorio incluye el script de preparación:
+
+```bash
+python src/prepare_data.py --raw data/raw --out dataset.db --seed 42
+```
+
+El script valida que haya 1 135 imágenes, realiza la división estratificada y
+genera `data/split_manifest.csv` con el MD5 de cada imagen.
+
+La división reproduce los tamaños y la proporción de clases, pero no
+necesariamente la asignación imagen por imagen. `data/split_manifest.csv`
+contiene la asignación de referencia con el MD5 de cada imagen; si no coincide,
+debe utilizarse el `dataset.db` de la Ruta A.
+
+`test_robustez.db` es el artefacto que define los resultados de robustez. Su
+reconstrucción aproximada requiere aplicar las cinco distorsiones documentadas;
+para reproducir exactamente las métricas publicadas debe usarse la base
+distribuida.
+
+### Determinismo
+
+`train.py` fija la semilla de Python, NumPy, PyTorch y CUDA con `set_seed(42)`.
+No se activa el modo determinista de cuDNN, por lo que el reentrenamiento es
+reproducible en distribución pero no necesariamente bit a bit. La evaluación con
+checkpoints fijos sí es determinista. Para afirmar diferencias entre
+arquitecturas se recomienda reportar media y desviación estándar sobre al menos
+tres semillas.
 
 ## Documentación
 
 | Documento | Contenido |
 |---|---|
-| `docs/main.pdf` | Entrega final: EfficientNet-B0 vs ViT-Tiny, robustez, eficiencia y discusión |
-| `docs/informe_vit_base.pdf` | Informe técnico complementario: ViT-Tiny frente a ViT-Base |
-| `docs/referencias.bib` | Bibliografía en APA 7 (`biblatex`/`biber`) |
+| `docs/main.pdf` | Informe final: EfficientNet-B0 vs ViT-Tiny, robustez y eficiencia |
+| `docs/informe_vit_base.pdf` | Informe complementario: ViT-Tiny frente a ViT-Base |
+| `docs/referencias.bib` | Bibliografía en APA 7 |
 | `MODEL_CARD.md` | Ficha de modelo: uso previsto, datos, métricas y limitaciones |
-
----
+| `src/README.md` | Documentación técnica del pipeline |
+| `CONFIGS.md` | Guía de las configuraciones experimentales |
 
 ## Limitaciones
 
-- Conjunto pequeño (797 imágenes de entrenamiento): riesgo de sobreajuste y alta
-  varianza en las estimaciones.
-- La base no incluye identificador de paciente; la división es a nivel de imagen
-  y no se puede garantizar separación estricta por paciente.
-- Resoluciones heterogéneas y artefactos de captura; el resize puede eliminar
-  detalle fino relevante.
-- Robustez validada solo para las cinco distorsiones simuladas, no para
-  condiciones reales de adquisición.
-- Ausencia de validación clínica externa o multicéntrica.
-- El proyecto no reemplaza el juicio de un especialista.
+- El conjunto es pequeño (797 imágenes de entrenamiento), lo que aumenta el
+  riesgo de sobreajuste y la varianza de las estimaciones.
+- La base no incluye identificador de paciente; la división es a nivel de imagen.
+- La robustez se evalúa solo con cinco distorsiones simuladas.
+- No se dispone de validación clínica externa ni multicéntrica.
 
----
+## Autores y licencia
 
-## Trabajo futuro
+- **<Nombre Apellido>** — <rol>
+- **<Nombre Apellido>** — <rol>
 
-- Validación externa con conjuntos multicéntricos y separación por paciente.
-- Mapas de atención/saliencia y galerías de errores para interpretabilidad.
-- Calibración de probabilidades y análisis de umbral según costo clínico.
-- Distorsiones adicionales y evaluación de dominio real.
-- Exportación a ONNX/TorchScript y despliegue con inferencia en el borde.
-
----
-
-## Autores
-
-- **Maximiliano Mateo Carvajal** — `maximiliano.mateo@alumno.uvm.cl`
-- **Marcelo Guzmán** — `marcelo.guzman@alumno.uvm.cl`
-
-Proyecto desarrollado para **Proyecto Inteligencia Artificial**, Universidad Viña
-del Mar, Escuela de Ingeniería y Negocios, 2026.
-
----
-
-## Citación
-
-```bibtex
-@misc{cancer_oral_cnn_vit_2026,
-  title  = {Detección de cáncer oral: EfficientNet-B0 vs ViT-Tiny},
-  author = {Carvajal, Maximiliano Mateo and Guzmán, Marcelo},
-  year   = {2026},
-  url    = {https://github.com/maximateo03/proyecto-ia-cancer-oral}
-}
-```
-
----
-
-## Licencia
+Proyecto desarrollado para <asignatura>, <institución>, <año>.
 
 Uso académico y de investigación. El conjunto de datos conserva la licencia de su
-fuente original en Kaggle. Consulta a los autores antes de cualquier uso clínico o
-comercial.
+fuente original en Kaggle. Los checkpoints y el código pueden reutilizarse con
+atribución a los autores.

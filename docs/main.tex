@@ -61,15 +61,15 @@
 % ------------------------------------------------------------------------------
 \begin{abstract}
 \noindent
-La detección temprana del cáncer oral es determinante para la supervivencia del paciente. En visión por computadora, las Redes Neuronales Convolucionales (CNN) destacan por procesar la textura y la localidad espacial en conjuntos de datos acotados, mientras que los Vision Transformers (ViT) evalúan estructuras globales mediante autoatención. El objetivo de este proyecto es comparar la precisión diagnóstica y el desempeño global entre EfficientNet-B0 y la variante compacta ViT-Tiny en la clasificación biclase de fotografías clínicas de la cavidad oral. Se acondicionó un dataset público y se evaluaron ambos paradigmas mediante exactitud, sensibilidad, especificidad, puntuación F1 y estabilidad de las curvas de aprendizaje.
+La detección temprana del cáncer oral es determinante para la supervivencia del paciente. En visión por computadora, las Redes Neuronales Convolucionales (CNN) destacan por procesar la textura y la localidad espacial en conjuntos de datos acotados, mientras que los Vision Transformers (ViT) evalúan estructuras globales mediante autoatención. El objetivo de este trabajo es comparar la precisión diagnóstica y el desempeño global entre EfficientNet-B0 y la variante compacta ViT-Tiny en la clasificación biclase de fotografías clínicas de la cavidad oral, considerando además su comportamiento frente a distorsiones de la imagen.
 
 \vspace{0.3cm}
 \noindent
-La evidencia experimental disponible corresponde al modelo \texttt{vit\_tiny\_patch16\_224}, entrenado mediante transferencia de aprendizaje sobre 1\,135 imágenes clínicas divididas en 797 de entrenamiento, 112 de validación y 226 de prueba. Se empleó un esquema de dos fases (entrenamiento de la cabeza de clasificación y ajuste fino completo) con optimizador AdamW, \textit{cosine annealing} y parada temprana guiada por F1 macro de validación. En el conjunto de prueba limpio, ViT-Tiny alcanzó una exactitud de 0.9292, sensibilidad de 0.9244, especificidad de 0.9346, precisión de 0.9402, F1 macro de 0.9291 y AUC-ROC de 0.9800, con 5\,524\,802 parámetros y un tiempo de inferencia medido de 9.47\,ms/imagen en lote de 32 sobre una GPU RTX 3060 Laptop. Bajo cinco condiciones de distorsión, la exactitud se mantuvo entre 0.9027 y 0.9381. Los resultados son alentadores, aunque se identifican limitaciones metodológicas asociadas al tamaño muestral, la ausencia de división verificable por paciente y la falta de mapas de atención en el repositorio.
+Se acondicionó un conjunto público de 1\,135 imágenes clínicas, divididas en entrenamiento, validación y prueba, y se entrenaron los modelos mediante transferencia de aprendizaje con un esquema de dos fases: congelamiento de la cabeza de clasificación y ajuste fino completo, con optimizador AdamW, planificador \textit{cosine annealing} y parada temprana guiada por F1 macro de validación. El desempeño se evaluó con exactitud, sensibilidad, especificidad, precisión, valor predictivo negativo, F1 y AUC-ROC, tanto en el conjunto de prueba limpio como bajo cinco condiciones de distorsión.
 
 \vspace{0.3cm}
 \noindent
-Además de los resultados, se justifica en detalle por qué se emplean exactitud, sensibilidad, especificidad, precisión, valor predictivo negativo, F1 y AUC-ROC, y se discute el costo clínico asimétrico de los falsos negativos y falsos positivos. Los resultados de EfficientNet-B0 se incorporarán junto con la segunda técnica; en este documento se conserva además la comparación con ViT-Base como referencia interna del repositorio.
+Además de la comparación principal, se justifica la elección de las métricas desde la perspectiva del costo clínico asimétrico de los falsos negativos y falsos positivos, y se conserva la comparación con ViT-Base como referencia interna del repositorio. Los resultados de EfficientNet-B0 se incorporarán junto con la segunda técnica.
 
 \vspace{0.4cm}
 \noindent\textbf{Palabras clave:} Cáncer Oral, Imágenes Médicas, Deep Learning, EfficientNet-B0, Vision Transformers, ViT-Tiny, métricas clínicas, sensibilidad, especificidad, AUC-ROC.
@@ -265,6 +265,9 @@ En esta sección se detallan los principios operativos, las propiedades arquitec
 
     \item \textbf{Aplicación en este proyecto:}
     Se emplea con los mismos hiperparámetros de preprocesamiento (resize a 256, crop 224, normalización ImageNet) y la misma estrategia de transfer learning en dos fases (congelamiento de la cabeza + ajuste fino completo) que la CNN, permitiendo una comparación justa entre paradigmas.
+
+    \item \textbf{Dependencia de los datos:}
+    Las variantes de mayor capacidad, como ViT-Base ($\sim 85.8\,\text{M}$ parámetros y $D=768$), suelen beneficiarse de grandes conjuntos de datos o de transferencia de aprendizaje desde corpus masivos \parencite{Gothi2025,Touvron2021}, mientras que ViT-Tiny mitigó esta dependencia con pesos ImageNet, aumento moderado y parada temprana.
 \end{itemize}
 
 \subsection{Cuadro Comparativo de Arquitecturas}
@@ -285,39 +288,6 @@ En esta sección se detallan los principios operativos, las propiedades arquitec
         \textbf{Complejidad} & Cuasi lineal en el número de píxeles & Cuadrática en el número de parches, $O(N^2)$ \\ \hline
     \end{tabular}
 \end{table}
-
-\subsection{Referencia interna: ViT-Base}
-
-\textit{ViT-Base} (\textit{Vision Transformer Base}) es una arquitectura basada en Transformers introducida para tareas de reconocimiento de imágenes por Dosovitskiy et al. (2021). El modelo adapta el mecanismo Transformer al dominio visual mediante la representación de una imagen como una secuencia de parches, sin utilizar operaciones convolucionales como mecanismo principal de extracción de características \parencite{Dosovitskiy2021,Kawadkar2025}. Se conserva en este documento como referencia interna del repositorio; no constituye el eje de la comparación principal, que es EfficientNet-B0 vs. ViT-Tiny.
-
-\begin{itemize}
-    \item \textbf{Descomposición en parches y proyección lineal:}
-    La imagen de entrada puede representarse como un tensor
-    $X \in \mathbb{R}^{H \times W \times C}$.
-    Para una imagen de $224 \times 224$ píxeles con tres canales de color, el modelo divide la imagen en parches cuadrados no superpuestos de $16 \times 16$ píxeles. Por lo tanto, el número de parches es:
-    \begin{equation}
-        N = \left(\frac{224}{16}\right)^2 = 196
-    \end{equation}
-    Cada parche se aplana y posteriormente se proyecta mediante una transformación lineal a un vector de dimensión $D=768$, generando los denominados \textit{patch embeddings} \parencite{Dosovitskiy2021}.
-
-    \item \textbf{Incrustaciones posicionales y token \texttt{[CLS]}:}
-    Debido a que el modelo procesa los parches como una secuencia, se incorporan \textbf{incrustaciones posicionales} para proporcionar información sobre la ubicación de cada parche dentro de la imagen. Además, se antepone a la secuencia un token especial aprendible denominado \texttt{[CLS]}, cuya representación final se utiliza para realizar la clasificación mediante una cabeza clasificadora \parencite{Dosovitskiy2021}.
-
-    \item \textbf{Mecanismo de autoatención multicabezal (MSA):}
-    ViT-Base utiliza 12 bloques codificadores Transformer para procesar las relaciones entre los diferentes parches de la imagen. El mecanismo de autoatención utiliza proyecciones de Consulta ($Q$), Clave ($K$) y Valor ($V$), y puede expresarse mediante:
-    \begin{equation}
-        \operatorname{Attention}(Q,K,V)
-        =
-        \operatorname{softmax}
-        \left(
-        \frac{QK^{T}}{\sqrt{d_k}}
-        \right)V
-    \end{equation}
-    Este mecanismo permite modelar relaciones entre diferentes regiones de la imagen, incluyendo dependencias entre parches espacialmente alejados \parencite{Dosovitskiy2021,Kawadkar2025}.
-
-    \item \textbf{Cantidad de parámetros y dependencia de los datos:}
-    ViT-Base posee aproximadamente $85.8 \times 10^6$ parámetros ($\sim 85.8\,\text{M}$). Debido a que presenta menos sesgos inductivos específicos del dominio visual que una arquitectura convolucional, su entrenamiento suele beneficiarse del uso de grandes conjuntos de datos o de estrategias de transferencia de aprendizaje mediante modelos previamente entrenados \parencite{Gothi2025,Touvron2021}.
-\end{itemize}
 
 % ------------------------------------------------------------------------------
 % 5. DISEÑO DE EXPERIMENTOS E IMPLEMENTACIÓN
@@ -529,7 +499,7 @@ La Figura~\ref{fig:curvas} muestra la evolución de la pérdida y de las métric
 % ------------------------------------------------------------------------------
 % 7. ANÁLISIS COMPLEMENTARIO: VIT-BASE COMO REFERENCIA INTERNA
 % ------------------------------------------------------------------------------
-\section{Análisis Complementario: ViT-Base como Referencia Interna}
+\section{Comparación con ViT-Base (Referencia Interna)}
 
 La Figura~\ref{fig:comparativa} contrasta ambas variantes Transformer en el conjunto limpio. ViT-Base domina en exactitud, sensibilidad, F1 y AUC, mientras que ViT-Tiny presenta una especificidad ligeramente superior. La brecha es moderada y coherente con la diferencia de capacidad entre ambos modelos (85.8\,M frente a 5.5\,M de parámetros). Este análisis se conserva como referencia interna del repositorio; la comparación principal del proyecto es EfficientNet-B0 vs. ViT-Tiny.
 

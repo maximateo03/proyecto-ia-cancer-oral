@@ -1,0 +1,377 @@
+\documentclass[11pt,letterpaper]{article}
+
+% --- Idioma y codificacion ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+
+% --- Geometria y tipografia ---
+\usepackage[top=2.4cm, bottom=2.4cm, left=2.5cm, right=2.5cm]{geometry}
+\usepackage{times}
+\usepackage{microtype}
+
+% --- Matematicas y tablas ---
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{array}
+
+% --- Figuras y enlaces ---
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=cyan,
+    citecolor=blue
+}
+
+% Compatibilidad biblatex-apa con kernels LaTeX recientes
+\makeatletter
+\let\orig@makecaption\@makecaption
+\RenewDocumentCommand{\@makecaption}{mm}{\orig@makecaption{#1}{#2}}
+\makeatother
+
+% --- Referencias en formato APA 7 ---
+\usepackage{csquotes}
+\usepackage[backend=biber,style=apa]{biblatex}
+\DeclareLanguageMapping{spanish}{spanish-apa}
+\addbibresource{referencias.bib}
+\setlength{\emergencystretch}{2em}
+
+\title{\textbf{Informe Técnico de ViT-Tiny para la Clasificación Binaria de Imágenes de Cáncer Oral: Desempeño, Robustez y Justificación de Métricas}}
+\author{
+    Maximiliano Mateo Carvajal \\
+    \texttt{maximiliano.mateo@alumno.uvm.cl}
+    \and
+    Marcelo Guzmán \\
+    \texttt{marcelo.guzman@alumno.uvm.cl}
+}
+\date{
+    Universidad Viña del Mar \\
+    Escuela de Ingeniería y Negocios \\
+    Proyecto Inteligencia Artificial \\
+    \today
+}
+
+\begin{document}
+\maketitle
+
+% ------------------------------------------------------------------------------
+\begin{abstract}
+\noindent
+Este informe documenta de forma exclusiva la evidencia experimental del modelo \texttt{vit\_tiny\_}\allowbreak\texttt{patch16\_224} para la clasificación binaria de imágenes clínicas de la cavidad oral (lesión vs.\ tejido sano). El modelo se entrena mediante transferencia de aprendizaje sobre 1\,135 imágenes (797 de entrenamiento, 112 de validación y 226 de prueba) con un esquema de dos fases, optimizador AdamW, planificador \textit{cosine annealing} y parada temprana guiada por F1 macro. En el conjunto de prueba limpio, ViT-Tiny alcanza una exactitud de 0.9292, sensibilidad de 0.9244, especificidad de 0.9346, precisión de 0.9402, F1 macro de 0.9291 y AUC-ROC de 0.9800, con 5\,524\,802 parámetros y 9.47\,ms/imagen en lote de 32 sobre una GPU RTX 3060 Laptop. Bajo cinco condiciones de distorsión, la exactitud se mantiene entre 0.9027 y 0.9381. Además de los resultados, el informe justifica en detalle por qué se emplean exactitud, sensibilidad, especificidad, precisión, valor predictivo negativo, F1 y AUC-ROC, y discute el costo clínico asimétrico de los falsos negativos y falsos positivos.
+
+\vspace{0.4cm}
+\noindent\textbf{Palabras clave:} cáncer oral, ViT-Tiny, clasificación de imágenes médicas, métricas clínicas, sensibilidad, especificidad, AUC-ROC.
+\end{abstract}
+
+% ------------------------------------------------------------------------------
+\section{Introducción y justificación arquitectónica}
+
+La detección temprana de lesiones de la mucosa oral es determinante para el pronóstico del paciente. En visión por computadora médica, las redes convolucionales han sido el paradigma predominante, pero los \textit{Vision Transformers} (ViT) han demostrado que la autoatención global puede capturar relaciones entre regiones distantes de la imagen \parencite{Dosovitskiy2021}. Este informe se concentra exclusivamente en la variante reducida \texttt{vit\_tiny\_patch16\_224}, sin comparaciones con otras arquitecturas.
+
+El modelo sigue la formulación original de ViT, según \textcite{Dosovitskiy2021}. Una imagen de $224\times224$ píxeles se divide en parches de $16\times16$, generando
+\begin{equation}
+    N = \left(\frac{224}{16}\right)^2 = 196
+\end{equation}
+parches. Cada parche se proyecta a un espacio de dimensión $d=192$; se añaden incrustaciones posicionales y un token \texttt{[CLS]} cuya representación final alimenta una cabeza lineal de dos clases. La variante Tiny emplea 12 bloques Transformer, 3 cabezas de atención y una dimensión de \textit{feed-forward} de 768, totalizando 5\,524\,802 parámetros.
+
+La elección de ViT-Tiny responde a un compromiso entre capacidad y eficiencia. Su menor número de parámetros reduce el costo de inferencia y facilita el ajuste sobre un conjunto acotado, aunque su menor capacidad puede limitar la sensibilidad frente a lesiones sutiles. Además, al carecer de los sesgos inductivos de localidad de las CNN, depende críticamente del preentrenamiento y de la regularización \parencite{Touvron2021}.
+
+% ------------------------------------------------------------------------------
+\section{Materiales y métodos}
+
+\subsection{Conjunto de datos}
+
+La evidencia se extrae de \texttt{dataset.db}, tabla \texttt{imagenes}, que contiene imágenes clínicas etiquetadas como \texttt{si} (lesión) y \texttt{no} (tejido sano). El origen declarado es el conjunto público \textit{Oral Cancer Images for Classification} de Kaggle \parencite{KaggleOralCancer}. El conjunto cuenta con 1\,135 imágenes (538 tejidos sanos y 597 lesiones), distribuidas en 797 de entrenamiento, 112 de validación y 226 de prueba; todos los documentos del proyecto reportan esta misma cifra.
+
+\begin{table}[H]
+\centering
+\caption{Composición del conjunto de datos utilizado.}
+\label{tab:dataset}
+\small
+\begin{tabular}{lrr}
+\toprule
+\textbf{Subconjunto} & \textbf{Clase \texttt{no}} & \textbf{Clase \texttt{si}} \\
+\midrule
+Entrenamiento (797) & 378 & 419 \\
+Validación (112)     & 53  & 59  \\
+Prueba (226)         & 107 & 119 \\
+\midrule
+Total (1\,135)       & 538 & 597 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Las imágenes originales presentan resoluciones heterogéneas, entre $90\times89$ y $9\,248\times6\,936$ píxeles, y formatos JPEG, PNG, JFIF y WebP. La base no incluye identificador de paciente, por lo que la división es a nivel de imagen; esta limitación se discute en la Sección~\ref{sec:limitaciones}.
+
+\subsection{Preprocesamiento y aumento de datos}
+
+El pipeline (\texttt{src/transforms.py}) aplica en entrenamiento: redimensionamiento del lado corto a 256 píxeles, recorte aleatorio a $224\times224$, volteo horizontal con probabilidad 0.5 y \textit{ColorJitter} con factores 0.1 en brillo, contraste y saturación, y 0.05 en tono. En validación, prueba y robustez se usa recorte central y se omite el aumento. Todas las imágenes se convierten a RGB, se transforman a tensor y se normalizan con media y desviación estándar de ImageNet:
+\begin{equation}
+\mu = (0.485,\,0.456,\,0.406), \qquad
+\sigma = (0.229,\,0.224,\,0.225).
+\end{equation}
+No se aplicaron pesos de clase en la pérdida.
+
+\subsection{Configuración experimental}
+
+El modelo se construye con \texttt{timm} \parencite{Wightman2019} usando pesos preentrenados en ImageNet y una cabeza de dos salidas. El entrenamiento consta de dos fases: (i) 3 épocas con el \textit{backbone} congelado y tasa $10^{-3}$ para la cabeza; y (ii) ajuste fino completo con AdamW, tasas $10^{-5}$ para el \textit{backbone} y $10^{-4}$ para la cabeza, \textit{weight decay} $0.05$ y \textit{cosine annealing}. La pérdida es entropía cruzada, la semilla global es 42 y se aplica parada temprana con paciencia 5 sobre el F1 macro de validación. La Tabla~\ref{tab:hiperparametros} resume la configuración. El mejor F1 macro de validación fue 0.9375 en la época 14 de la fase 2; el entrenamiento se detuvo en la época 19 de esa fase (22 épocas efectivas).
+
+\begin{table}[H]
+\centering
+\caption{Configuración experimental de ViT-Tiny.}
+\label{tab:hiperparametros}
+\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Parámetro} & \textbf{Valor} \\
+\midrule
+Modelo & \texttt{vit\_tiny\_patch16\_224} (timm) \\
+Parámetros totales & 5\,524\,802 \\
+Preentrenamiento & ImageNet \\
+Entrada & $224\times224\times3$ \\
+Optimizador & AdamW \\
+LR fase 1 (cabeza) & $1\times10^{-3}$ \\
+LR fase 2 (backbone / cabeza) & $1\times10^{-5}$ / $1\times10^{-4}$ \\
+\textit{Weight decay} & 0.05 \\
+Planificador & CosineAnnealingLR \\
+\textit{Batch size} & 32 \\
+Épocas fase 1 / fase 2 & 3 / 25 (detenida en 19) \\
+Pérdida & CrossEntropyLoss \\
+Parada temprana & paciencia 5, monitor F1 macro \\
+Semilla & 42 \\
+Hardware & NVIDIA RTX 3060 Laptop (6\,GB), CUDA 12.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ------------------------------------------------------------------------------
+\section{Métricas de evaluación: importancia y justificación}
+\label{sec:metricas}
+
+La elección de métricas en un problema médico no es neutral: distintas métricas responden a distintas preguntas clínicas y penalizan de forma distinta los errores. A continuación se define cada métrica a partir de la matriz de confusión y se justifica su inclusión. Sea $TP$, $TN$, $FP$ y $FN$ el número de verdaderos positivos, verdaderos negativos, falsos positivos y falsos negativos; la clase positiva es \texttt{si} (lesión).
+
+\subsection{La matriz de confusión como base}
+
+Todas las métricas derivan de la matriz de confusión $2\times2$. Esta matriz es indispensable porque distingue el \emph{tipo} de error, algo que una cifra agregada oculta. En tamizaje oncológico, un falso negativo (lesión no detectada) puede retrasar el diagnóstico, mientras que un falso positivo (sano marcado como lesión) suele implicar una revisión adicional. Por ello, la matriz de confusión se reporta explícitamente y sirve de base para el resto de las métricas.
+
+\subsection{Exactitud (\textit{Accuracy})}
+
+\begin{equation}
+\text{Exactitud} = \frac{TP + TN}{TP + TN + FP + FN}.
+\end{equation}
+Mide la proporción global de aciertos. Es intuitiva y permite una lectura rápida del desempeño, pero \textbf{no distingue el costo de los errores} ni refleja el desbalance de clases. En este conjunto las clases están relativamente balanceadas (597 lesiones frente a 538 sanas, 52.6\,\% positivos), por lo que la exactitud es informativa; aun así, se reporta junto a métricas por clase para no ocultar falsos negativos.
+
+\subsection{Sensibilidad o \textit{Recall}}
+
+\begin{equation}
+\text{Sensibilidad} = \frac{TP}{TP + FN}.
+\end{equation}
+Cuantifica la proporción de lesiones correctamente detectadas. En un contexto de tamizaje es la métrica \textbf{prioritaria}: un falso negativo es el error clínicamente más costoso. Por esta razón, el análisis se centra en la sensibilidad de la clase \texttt{si} y no solo en el promedio macro.
+
+\subsection{Especificidad}
+
+\begin{equation}
+\text{Especificidad} = \frac{TN}{TN + FP}.
+\end{equation}
+Mide la proporción de tejidos sanos correctamente descartados. Es relevante para estimar la carga de derivaciones innecesarias: una especificidad baja genera falsos positivos y posibles procedimientos invasivos evitables. Se reporta como contrapeso de la sensibilidad, ya que ambas suelen intercambiarse al mover el umbral de decisión.
+
+\subsection{Precisión o valor predictivo positivo (VPP)}
+
+\begin{equation}
+\text{Precisión} = \frac{TP}{TP + FP}.
+\end{equation}
+Indica, entre las imágenes marcadas como lesión, cuántas lo son realmente. Es la métrica que percibe el clínico tras un resultado positivo. Su valor depende de la prevalencia: en un conjunto con 52.6\,\% de positivos el VPP es alto, pero en una población de tamizaje con prevalencia baja el mismo modelo tendría un VPP considerablemente menor. Esta dependencia debe explicitarse al interpretar el resultado.
+
+\subsection{Valor predictivo negativo (VPN)}
+
+\begin{equation}
+\text{VPN} = \frac{TN}{TN + FN}.
+\end{equation}
+Indica, entre las imágenes marcadas como sanas, cuántas lo son realmente. Es clave para la confianza en un resultado negativo y complementa al VPP. Al igual que este, depende de la prevalencia.
+
+\subsection{F1-score}
+
+\begin{equation}
+F_1 = \frac{2 \cdot \text{Precisión} \cdot \text{Sensibilidad}}{\text{Precisión} + \text{Sensibilidad}}.
+\end{equation}
+Es la media armónica entre precisión y sensibilidad y resume el equilibrio entre ambas. Se reporta el F1 de la clase \texttt{si} (interés clínico) y el F1 macro, que promedia ambas clases sin ponderar por frecuencia. El F1 macro se eligió como criterio de parada temprana porque evita que la clase mayoritaria domine la selección del modelo \parencite{Sokolova2009}. Su limitación es que asume igual costo para falsos positivos y falsos negativos, supuesto que no se cumple en tamizaje oncológico; por eso se complementa con sensibilidad y especificidad por separado.
+
+\subsection{AUC-ROC}
+
+El AUC-ROC mide la probabilidad de que el modelo asigne una probabilidad mayor a una imagen positiva que a una negativa, integrando el desempeño sobre todos los umbrales. Su principal ventaja es que es \textbf{independiente del umbral} y permite evaluar la capacidad discriminativa global del modelo. Se incluye para caracterizar la separabilidad entre clases y comparar configuraciones sin fijar un punto de operación. No obstante, el AUC puede ser optimista cuando hay desbalance; por ello se complementa con la matriz de confusión y las métricas por clase \parencite{Davis2006}.
+
+\subsection{Resumen y limitaciones de las métricas}
+
+La Tabla~\ref{tab:justificacion} sintetiza la función de cada métrica. Se excluyeron deliberadamente métricas como el coeficiente de Matthews, el AUC de precisión-recall o el \textit{Brier score} de calibración porque no fueron calculadas en el repositorio; su incorporación se propone como trabajo futuro. Finalmente, todas las métricas son \textbf{estimaciones puntuales} de una única división y semilla, sin intervalos de confianza; por lo tanto, diferencias pequeñas no deben interpretarse como concluyentes.
+
+\begin{table}[H]
+\centering
+\caption{Métricas utilizadas: definición, interpretación clínica y prioridad.}
+\label{tab:justificacion}
+\small
+\begin{tabular}{p{2.2cm}p{4.2cm}p{5.6cm}c}
+\toprule
+\textbf{Métrica} & \textbf{Definición} & \textbf{Interpretación clínica} & \textbf{Prioridad} \\
+\midrule
+Exactitud & $(TP+TN)/N$ & Acierto global; puede ocultar errores costosos & Media \\
+Sensibilidad & $TP/(TP+FN)$ & Capacidad de detectar lesiones; minimiza falsos negativos & \textbf{Alta} \\
+Especificidad & $TN/(TN+FP)$ & Capacidad de descartar sanos; controla falsos positivos & Alta \\
+Precisión (VPP) & $TP/(TP+FP)$ & Confianza en un resultado positivo & Media \\
+VPN & $TN/(TN+FN)$ & Confianza en un resultado negativo & Media \\
+F1 (\texttt{si}) & $2PR/(P+R)$ & Equilibrio precisión-sensibilidad de la clase lesión & Alta \\
+F1 macro & media de F1 por clase & Equilibrio entre clases; criterio de parada & Media \\
+AUC-ROC & área bajo la curva ROC & Separabilidad global, independiente del umbral & Alta \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ------------------------------------------------------------------------------
+\section{Resultados}
+
+\subsection{Desempeño en el conjunto de prueba limpio}
+
+La Tabla~\ref{tab:metricas} presenta las métricas de ViT-Tiny sobre las 226 imágenes de prueba, y la Figura~\ref{fig:metricas} las visualiza. La exactitud es 0.9292, la sensibilidad 0.9244 y la especificidad 0.9346, lo que indica un equilibrio razonable entre detección de lesiones y control de falsos positivos. El AUC-ROC de 0.9800 confirma una alta separabilidad entre clases.
+
+\begin{table}[H]
+\centering
+\caption{Métricas de ViT-Tiny en prueba limpia ($n=226$).}
+\label{tab:metricas}
+\small
+\begin{tabular}{lc}
+\toprule
+\textbf{Métrica} & \textbf{ViT-Tiny} \\
+\midrule
+Exactitud & 0.9292 \\
+Sensibilidad / Recall (\texttt{si}) & 0.9244 \\
+Especificidad (\texttt{no}) & 0.9346 \\
+Precisión (\texttt{si}) & 0.9402 \\
+Valor predictivo negativo (\texttt{no}) & 0.9174 \\
+F1-score (\texttt{si}) & 0.9322 \\
+F1 macro & 0.9291 \\
+AUC-ROC & 0.9800 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{figuras/fig_tiny_metricas.png}
+\caption{Métricas de ViT-Tiny en el conjunto de prueba limpio. La sensibilidad y la especificidad se mantienen por encima de 0.92, y el AUC-ROC alcanza 0.9800.}
+\label{fig:metricas}
+\end{figure}
+
+\subsection{Matriz de confusión y análisis de errores}
+
+La Tabla~\ref{tab:confusion} y la Figura~\ref{fig:confusion} detallan los errores. De 107 imágenes sanas, 100 se clasificaron correctamente y 7 dieron falsos positivos (6.5\,\%). De 119 imágenes con lesión, 110 se identificaron correctamente y 9 dieron falsos negativos (7.6\,\%). Los falsos negativos son el error crítico: cada uno representa una lesión no detectada. En términos de sensibilidad, el modelo deja escapar aproximadamente 1 de cada 13 lesiones.
+
+\begin{table}[H]
+\centering
+\caption{Matriz de confusión de ViT-Tiny en prueba limpia.}
+\label{tab:confusion}
+\small
+\begin{tabular}{lcc}
+\toprule
+ & \textbf{Predicción \texttt{no}} & \textbf{Predicción \texttt{si}} \\
+\midrule
+\textbf{Real \texttt{no}} & $TN = 100$ & $FP = 7$ \\
+\textbf{Real \texttt{si}} & $FN = 9$   & $TP = 110$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.46\textwidth]{figuras/fig_matriz_confusion_tiny.png}
+\caption{Matriz de confusión de ViT-Tiny en prueba limpia. La diagonal concentra 210 de 226 predicciones correctas (exactitud 0.9292).}
+\label{fig:confusion}
+\end{figure}
+
+\subsection{Robustez ante distorsiones}
+
+La base \texttt{test\_robustez.db} contiene las 226 imágenes de prueba en cinco condiciones: limpio, ruido moderado a 12\,dB de SNR, desenfoque de foco, reflejo de flash y rotación. La Tabla~\ref{tab:robustez} y la Figura~\ref{fig:robustez} muestran el desempeño. La exactitud oscila entre 0.9027 (desenfoque) y 0.9381 (rotación), con una caída máxima de 1.8 puntos respecto de la condición limpia. La sensibilidad es la métrica más afectada (0.8655 con desenfoque), mientras que la especificidad se mantiene estable en torno a 0.944 y sube a 0.963 con flash. Este patrón es clínicamente relevante: las distorsiones tienden a aumentar los falsos negativos más que los falsos positivos.
+
+\begin{table}[H]
+\centering
+\caption{Desempeño de ViT-Tiny bajo distorsiones ($n=226$ por condición).}
+\label{tab:robustez}
+\small
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Condición} & \textbf{Exactitud} & \textbf{Sensibilidad} & \textbf{Especificidad} & \textbf{F1 macro} & \textbf{AUC} \\
+\midrule
+Limpio            & 0.9204 & 0.8992 & 0.9439 & 0.9203 & 0.9783 \\
+Ruido 12\,dB      & 0.9071 & 0.8739 & 0.9439 & 0.9071 & 0.9704 \\
+Desenfoque        & 0.9027 & 0.8655 & 0.9439 & 0.9026 & 0.9727 \\
+Reflejo flash     & 0.9248 & 0.8908 & 0.9626 & 0.9248 & 0.9808 \\
+Rotación          & 0.9381 & 0.9328 & 0.9439 & 0.9379 & 0.9861 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cabe notar que la condición \texttt{1\_limpio} de \texttt{test\_robustez.db} rinde 0.9204, levemente por debajo del test original (0.9292); la diferencia se atribuye al re-procesamiento y almacenamiento de las imágenes en la base de robustez, no a un cambio de etiquetas.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figuras/fig_tiny_robustez_metricas.png}
+\caption{Exactitud, sensibilidad y especificidad de ViT-Tiny bajo las cinco condiciones de distorsión. La sensibilidad es la métrica más sensible a las perturbaciones.}
+\label{fig:robustez}
+\end{figure}
+
+\subsection{Curvas de entrenamiento}
+
+La Figura~\ref{fig:curvas} muestra la pérdida y las métricas de validación. La pérdida de entrenamiento desciende de forma sostenida, mientras que la de validación se estanca durante el ajuste fino, lo que sugiere un inicio de sobreajuste. El mejor F1 macro de validación (0.9375) se alcanzó en la época 14 de la fase 2; tras cinco épocas sin mejora se activó la parada temprana.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figuras/fig_curvas_tiny.png}
+\caption{Curvas de pérdida (izquierda) y exactitud/F1 macro de validación (derecha) para ViT-Tiny. La línea vertical discontinua marca el inicio del ajuste fino.}
+\label{fig:curvas}
+\end{figure}
+
+% ------------------------------------------------------------------------------
+\section{Eficiencia computacional e interpretabilidad}
+
+La Tabla~\ref{tab:eficiencia} resume los indicadores medidos con \texttt{src/benchmark.py}. El \textit{checkpoint} ocupa 21.13\,MB y el modelo tiene 5\,524\,802 parámetros. La latencia es 14.507\,ms/imagen con lote de 1 y 9.470\,ms/imagen con lote de 32 (aproximadamente 105.6 imágenes/s) sobre una RTX 3060 Laptop. No se registraron GFLOPs ni tiempo total de entrenamiento.
+
+\begin{table}[H]
+\centering
+\caption{Indicadores de eficiencia de ViT-Tiny.}
+\label{tab:eficiencia}
+\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Indicador} & \textbf{Valor} \\
+\midrule
+Parámetros totales & 5\,524\,802 \\
+Tamaño del \textit{checkpoint} & 21.13\,MB \\
+Latencia, lote 1 & 14.507\,ms/imagen \\
+Latencia, lote 32 & 9.470\,ms/imagen \\
+Throughput, lote 32 & $\approx 105.6$ imágenes/s \\
+GFLOPs & No medido en esta entrega \\
+Tiempo total de entrenamiento & No registrado \\
+Hardware & RTX 3060 Laptop, 6\,GB, CUDA 12.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+En cuanto a interpretabilidad, el repositorio no contiene mapas de atención (\textit{Attention Rollout}), mapas de saliencia ni galerías de predicciones. Por lo tanto, no es posible un análisis cualitativo de las regiones atendidas; esta línea de análisis se propone como trabajo futuro. A nivel cuantitativo, los 9 falsos negativos y 7 falsos positivos delimitan los casos que deberían revisarse visualmente en una etapa futura.
+
+% ------------------------------------------------------------------------------
+\section{Conclusiones y limitaciones}
+\label{sec:limitaciones}
+
+ViT-Tiny logra un desempeño sólido en la clasificación binaria de imágenes de cáncer oral: exactitud 0.9292, sensibilidad 0.9244, especificidad 0.9346, F1 macro 0.9291 y AUC-ROC 0.9800, con solo 5.5\,M de parámetros y 21.13\,MB. La robustez ante ruido, desenfoque, flash y rotación es razonable (caída máxima de 1.8 puntos de exactitud), aunque la sensibilidad se deteriora más que la especificidad, lo que subraya la necesidad de vigilancia en condiciones de imagen subóptimas.
+
+La principal limitación clínica es la sensibilidad: 9 falsos negativos implican que aproximadamente 1 de cada 13 lesiones no se detecta con el umbral de 0.5. En un escenario de tamizaje, esto podría mitigarse ajustando el umbral para priorizar sensibilidad, a costa de aumentar los falsos positivos. Otras limitaciones son: (i) conjunto de prueba pequeño (226 imágenes) y resultados de una sola semilla, sin intervalos de confianza; (ii) ausencia de identificador de paciente, lo que impide garantizar una separación libre de fuga; (iii) falta de calibración de probabilidades (\textit{Brier score}) y de AUC de precisión-recall; (iv) ausencia de comparación con una CNN bajo el mismo protocolo; y (v) inexistencia de mapas de atención.
+
+Como trabajo futuro se recomienda repetir el entrenamiento con múltiples semillas y reportar intervalos de confianza, incorporar un identificador de paciente, ajustar el umbral según el costo clínico, añadir mapas de atención y comparar con arquitecturas convolucionales bajo el mismo protocolo.
+
+% ------------------------------------------------------------------------------
+\nocite{Welikala2020}
+\printbibliography[title={Referencias}]
+
+\end{document}

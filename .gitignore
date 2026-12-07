@@ -1,0 +1,29 @@
+# Entorno virtual
+venv/
+.env
+
+# Bases de datos y checkpoints (superan el límite de 100 MB de GitHub)
+*.db
+*.pt
+*.pth
+*.onnx
+
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Artefactos temporales de LaTeX
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.log
+*.out
+*.run.xml
+*.synctex.gz
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+*.swp

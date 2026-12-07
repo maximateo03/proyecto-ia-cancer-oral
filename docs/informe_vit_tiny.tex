@@ -1,0 +1,326 @@
+\documentclass[11pt,letterpaper]{article}
+
+% --- Idioma y codificacion ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot]{babel}
+
+% --- Geometria y tipografia ---
+\usepackage[top=2.4cm, bottom=2.4cm, left=2.5cm, right=2.5cm]{geometry}
+\usepackage{times}
+\usepackage{microtype}
+
+% --- Matematicas y tablas ---
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{array}
+
+% --- Figuras y enlaces ---
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=cyan,
+    citecolor=blue
+}
+
+% Compatibilidad biblatex-apa con kernels LaTeX recientes
+\makeatletter
+\let\orig@makecaption\@makecaption
+\RenewDocumentCommand{\@makecaption}{mm}{\orig@makecaption{#1}{#2}}
+\makeatother
+
+% --- Referencias en formato APA 7 ---
+\usepackage{csquotes}
+\usepackage[backend=biber,style=apa]{biblatex}
+\DeclareLanguageMapping{spanish}{spanish-apa}
+\addbibresource{referencias.bib}
+
+\title{\textbf{Evaluación Técnica de ViT-Tiny para la Clasificación Binaria de Imágenes de Cáncer Oral}}
+\author{
+    Maximiliano Mateo Carvajal \\
+    \texttt{maximiliano.mateo@alumno.uvm.cl}
+    \and
+    Marcelo Guzmán \\
+    \texttt{marcelo.guzman@alumno.uvm.cl}
+}
+\date{
+    Universidad Viña del Mar \\
+    Escuela de Ingeniería y Negocios \\
+    Proyecto Inteligencia Artificial \\
+    \today
+}
+
+\begin{document}
+\maketitle
+
+% ------------------------------------------------------------------------------
+\begin{abstract}
+\noindent
+La detección temprana de lesiones de cáncer oral es un problema clínico donde la clasificación automática de imágenes puede aportar apoyo diagnóstico. Este informe documenta la evidencia experimental disponible en el repositorio para el modelo \textit{Vision Transformer} de tamaño reducido \texttt{vit\_tiny\_patch16\_224}, entrenado mediante transferencia de aprendizaje sobre un conjunto de 1\,135 imágenes clínicas de la cavidad oral divididas en 797 de entrenamiento, 112 de validación y 226 de prueba. Se empleó un esquema de dos fases (entrenamiento de la cabeza de clasificación y ajuste fino completo) con optimizador AdamW, \textit{cosine annealing} y parada temprana guiada por F1 macro de validación. En el conjunto de prueba limpio, ViT-Tiny alcanzó una exactitud de 0.9292, sensibilidad de 0.9244, especificidad de 0.9346, precisión de 0.9402, F1 macro de 0.9291 y AUC-ROC de 0.9800, con 5\,524\,802 parámetros y un tiempo de inferencia medido de 9.47\,ms/imagen en lote de 32 sobre una GPU RTX 3060 Laptop. Bajo cinco condiciones de distorsión, la exactitud se mantuvo entre 0.9027 y 0.9381. Los resultados son alentadores, aunque se identifican limitaciones metodológicas asociadas al tamaño muestral, la ausencia de división verificable por paciente y la falta de mapas de atención en el repositorio.
+
+\vspace{0.4cm}
+\noindent\textbf{Palabras clave:} cáncer oral, Vision Transformer, ViT-Tiny, clasificación de imágenes médicas, aprendizaje profundo, transferencia de aprendizaje.
+\end{abstract}
+
+% ------------------------------------------------------------------------------
+\section{Introducción y justificación arquitectónica}
+
+El cáncer oral y las lesiones potencialmente malignas de la mucosa oral requieren una detección oportuna para mejorar el pronóstico clínico. En visión por computadora médica, las redes neuronales convolucionales (CNN) han sido el paradigma dominante, mientras que los \textit{Vision Transformers} (ViT) han emergido como una alternativa basada en autoatención global \parencite{Dosovitskiy2021}. A diferencia de una convolución, que procesa vecindades locales, un ViT divide la imagen en parches y modela explícitamente las relaciones entre todas las regiones mediante atención multicabezal.
+
+El modelo \texttt{vit\_tiny\_patch16\_224} sigue la formulación original de \textcite{Dosovitskiy2021}: una imagen de $224\times224$ píxeles se divide en parches de $16\times16$, produciendo
+\begin{equation}
+    N = \left(\frac{224}{16}\right)^2 = 196
+\end{equation}
+parches. Cada parche se proyecta linealmente a un espacio de dimensión $d=192$, al que se añaden incrustaciones posicionales y un token especial \texttt{[CLS]}. La representación final del token \texttt{[CLS]} alimenta una cabeza lineal de dos clases. Esta variante reducida emplea 12 bloques Transformer, 3 cabezas de atención y una dimensión de \textit{feed-forward} de 768, totalizando 5\,524\,802 parámetros.
+
+La elección de ViT-Tiny responde a criterios de eficiencia: su menor número de parámetros facilita el ajuste sobre un conjunto de datos acotado y reduce el costo de inferencia. No obstante, los ViT carecen de los sesgos inductivos de localidad e invariancia a traslaciones propios de las CNN, por lo que dependen fuertemente del preentrenamiento y de estrategias de regularización \parencite{Touvron2021}. En este trabajo, dicha limitación se mitiga mediante pesos preentrenados en ImageNet, aumento de datos moderado y parada temprana.
+
+% ------------------------------------------------------------------------------
+\section{Materiales y métodos}
+
+\subsection{Conjunto de datos}
+
+La evidencia experimental se obtuvo de la base de datos \texttt{dataset.db}, cuya tabla \texttt{imagenes} contiene imágenes clínicas de la cavidad oral etiquetadas de forma binaria como \texttt{si} (lesión) y \texttt{no} (tejido sano). El origen declarado es el conjunto público \textit{Oral Cancer Images for Classification} de Kaggle \parencite{KaggleOralCancer}. El conjunto cuenta con 1\,135 imágenes (538 tejidos sanos y 597 lesiones), distribuidas en 797 de entrenamiento, 112 de validación y 226 de prueba; todos los documentos del proyecto reportan esta misma cifra.
+
+La Tabla~\ref{tab:dataset} resume la composición y la división utilizada. La separación en entrenamiento, validación y prueba está almacenada en la columna \texttt{conjunto}. La base no incluye un identificador de paciente, por lo que la división es a nivel de imagen y no es posible verificar una separación estricta por paciente; este punto se retoma en las limitaciones.
+
+\begin{table}[H]
+\centering
+\caption{Caracterización del conjunto de datos utilizado en los experimentos.}
+\label{tab:dataset}
+\small
+\begin{tabular}{lrr}
+\toprule
+\textbf{Subconjunto} & \textbf{Clase \texttt{no}} & \textbf{Clase \texttt{si}} \\
+\midrule
+Entrenamiento (797) & 378 & 419 \\
+Validación (112)     & 53  & 59  \\
+Prueba (226)         & 107 & 119 \\
+\midrule
+Total (1\,135)       & 538 & 597 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Las imágenes originales presentan resoluciones heterogéneas, con un rango observado de $90\times89$ a $9\,248\times6\,936$ píxeles, y formatos JPEG, PNG, JFIF y WebP. Esta variabilidad motiva un pipeline de redimensionamiento previo a la red.
+
+\subsection{Preprocesamiento y aumento de datos}
+
+El pipeline se implementa en \texttt{src/transforms.py}. Para entrenamiento se aplica: redimensionamiento del lado corto a 256 píxeles, recorte aleatorio a $224\times224$, volteo horizontal con probabilidad 0.5 y \textit{ColorJitter} con factores 0.1 en brillo, contraste y saturación, y 0.05 en tono. Para validación, prueba y robustez se sustituye el recorte aleatorio por un recorte central y se omite el aumento de datos. En todos los casos se convierte la imagen a RGB, se transforma a tensor y se normaliza con la media y desviación estándar de ImageNet:
+\begin{equation}
+\mu = (0.485,\,0.456,\,0.406), \qquad
+\sigma = (0.229,\,0.224,\,0.225).
+\end{equation}
+No se emplearon pesos de clase en la función de pérdida.
+
+\subsection{Arquitectura y configuración experimental}
+
+El modelo se construye con la librería \texttt{timm} \parencite{Wightman2019} mediante \texttt{vit\_tiny\_patch16\_224} con pesos preentrenados en ImageNet y una cabeza de dos salidas. El entrenamiento se organiza en dos fases:
+
+\begin{enumerate}
+    \item \textbf{Fase 1 (cabeza):} se congelan los parámetros del \textit{backbone} y se entrena únicamente la cabeza de clasificación durante 3 épocas con tasa de aprendizaje $10^{-3}$.
+    \item \textbf{Fase 2 (ajuste fino):} se descongelan todos los parámetros y se optimiza con AdamW, usando $10^{-5}$ para el \textit{backbone} y $10^{-4}$ para la cabeza, con \textit{weight decay} $0.05$ y un planificador \textit{cosine annealing} sobre el total de pasos de la fase.
+\end{enumerate}
+
+La función de pérdida es entropía cruzada. Se monitorea el F1 macro de validación y se aplica parada temprana con paciencia de 5 épocas. La semilla global es 42. La Tabla~\ref{tab:hiperparametros} detalla la configuración, extraída de \texttt{config\_tiny.json} y de \texttt{src/train.py}. El mejor F1 macro de validación fue 0.9375, alcanzado en la época 14 de la fase 2; el entrenamiento se detuvo en la época 19 de dicha fase (22 épocas efectivas en total).
+
+\begin{table}[H]
+\centering
+\caption{Configuración experimental de ViT-Tiny.}
+\label{tab:hiperparametros}
+\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Parámetro} & \textbf{Valor} \\
+\midrule
+Modelo & \texttt{vit\_tiny\_patch16\_224} (timm) \\
+Parámetros totales & 5\,524\,802 \\
+Preentrenamiento & ImageNet \\
+Entrada & $224\times224\times3$ \\
+Optimizador & AdamW \\
+LR fase 1 (cabeza) & $1\times10^{-3}$ \\
+LR fase 2 (backbone / cabeza) & $1\times10^{-5}$ / $1\times10^{-4}$ \\
+\textit{Weight decay} & 0.05 \\
+Planificador & CosineAnnealingLR \\
+\textit{Batch size} & 32 \\
+Épocas fase 1 / fase 2 & 3 / 25 (detenida en 19) \\
+Pérdida & CrossEntropyLoss \\
+Parada temprana & paciencia 5, monitor F1 macro \\
+Semilla & 42 \\
+Hardware & NVIDIA RTX 3060 Laptop (6\,GB), CUDA 12.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Métricas de evaluación}
+
+A partir de la matriz de confusión se calculan las métricas clínicas habituales. Sea $TP$, $TN$, $FP$ y $FN$ el número de verdaderos positivos, verdaderos negativos, falsos positivos y falsos negativos, respectivamente:
+\begin{align}
+\text{Sensibilidad} &= \frac{TP}{TP+FN}, &
+\text{Especificidad} &= \frac{TN}{TN+FP}, \\
+\text{Precisión} &= \frac{TP}{TP+FP}, &
+F_1 &= \frac{2\cdot\text{Precisión}\cdot\text{Sensibilidad}}{\text{Precisión}+\text{Sensibilidad}}.
+\end{align}
+Además se reporta exactitud, F1 macro y AUC-ROC. La clase positiva corresponde a \texttt{si} (lesión).
+
+% ------------------------------------------------------------------------------
+\section{Resultados}
+
+\subsection{Desempeño en el conjunto de prueba limpio}
+
+La Tabla~\ref{tab:metricas} presenta las métricas de ViT-Tiny sobre las 226 imágenes de prueba, junto con ViT-Base como referencia interna del repositorio. No se encontraron métricas de una CNN en el repositorio, por lo que la comparación con el paradigma convolucional queda pendiente.
+
+\begin{table}[H]
+\centering
+\caption{Métricas en el conjunto de prueba limpio ($n=226$).}
+\label{tab:metricas}
+\small
+\begin{tabular}{lcc}
+\toprule
+\textbf{Métrica} & \textbf{ViT-Tiny} & \textbf{ViT-Base (referencia)} \\
+\midrule
+Exactitud (Accuracy) & 0.9292 & 0.9513 \\
+Sensibilidad / Recall (\texttt{si}) & 0.9244 & 0.9916 \\
+Especificidad (\texttt{no}) & 0.9346 & 0.9065 \\
+Precisión (\texttt{si}) & 0.9402 & 0.9219 \\
+F1-score (\texttt{si}) & 0.9322 & 0.9555 \\
+F1 macro & 0.9291 & 0.9509 \\
+AUC-ROC & 0.9800 & 0.9927 \\
+Valor predictivo negativo (\texttt{no}) & 0.9174 & 0.9898 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+ViT-Tiny ofrece un equilibrio razonable entre sensibilidad (0.9244) y especificidad (0.9346), con una precisión de 0.9402 para la clase positiva y un AUC-ROC de 0.9800. Frente a ViT-Base, pierde aproximadamente 2.2 puntos de exactitud y 6.7 puntos de sensibilidad, pero gana 2.8 puntos de especificidad, lo que sugiere un comportamiento más conservador ante falsos positivos.
+
+\subsection{Matriz de confusión y análisis de errores}
+
+La Tabla~\ref{tab:confusion} y la Figura~\ref{fig:confusion} muestran la matriz de confusión de ViT-Tiny. De las 107 imágenes sanas, 100 fueron clasificadas correctamente y 7 dieron falsos positivos (6.5\,\%). De las 119 imágenes con lesión, 110 fueron correctamente identificadas y 9 dieron falsos negativos (7.6\,\%). En términos absolutos, ViT-Tiny comete más falsos negativos que ViT-Base (9 frente a 1), un aspecto crítico en un contexto de tamizaje clínico donde la sensibilidad es prioritaria.
+
+\begin{table}[H]
+\centering
+\caption{Matriz de confusión de ViT-Tiny en prueba limpia.}
+\label{tab:confusion}
+\small
+\begin{tabular}{lcc}
+\toprule
+ & \textbf{Predicción \texttt{no}} & \textbf{Predicción \texttt{si}} \\
+\midrule
+\textbf{Real \texttt{no}} & $TN = 100$ & $FP = 7$ \\
+\textbf{Real \texttt{si}} & $FN = 9$   & $TP = 110$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\textwidth]{figuras/fig_matriz_confusion_tiny.png}
+\caption{Matriz de confusión de ViT-Tiny sobre el conjunto de prueba limpio. La diagonal concentra 210 de 226 predicciones correctas (exactitud 0.9292).}
+\label{fig:confusion}
+\end{figure}
+
+\subsection{Robustez ante distorsiones}
+
+La base \texttt{test\_robustez.db} contiene las 226 imágenes de prueba en cinco condiciones: limpio, ruido moderado a 12\,dB de SNR, desenfoque de foco, reflejo de flash y rotación de ángulo. La Tabla~\ref{tab:robustez} y la Figura~\ref{fig:robustez} resumen el desempeño. La exactitud oscila entre 0.9027 (desenfoque) y 0.9381 (rotación), con una caída máxima de 1.8 puntos respecto de la condición limpia. La sensibilidad es la métrica más afectada: desciende de 0.8992 en limpio a 0.8655 con desenfoque. En contraste, la especificidad se mantiene estable en 0.9439 para cuatro de las cinco condiciones y sube a 0.9626 con flash.
+
+Cabe notar que la condición \texttt{1\_limpio} de \texttt{test\_robustez.db} arroja una exactitud de 0.9204, ligeramente inferior a la del conjunto de prueba original (0.9292). Esta diferencia se atribuye al re-procesamiento y almacenamiento de las imágenes en la base de robustez, no a un cambio de etiquetas.
+
+\begin{table}[H]
+\centering
+\caption{Desempeño de ViT-Tiny bajo distorsiones ($n=226$ por condición).}
+\label{tab:robustez}
+\small
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Condición} & \textbf{Exactitud} & \textbf{Sensibilidad} & \textbf{Especificidad} & \textbf{F1 macro} & \textbf{AUC} \\
+\midrule
+Limpio            & 0.9204 & 0.8992 & 0.9439 & 0.9203 & 0.9783 \\
+Ruido 12\,dB      & 0.9071 & 0.8739 & 0.9439 & 0.9071 & 0.9704 \\
+Desenfoque        & 0.9027 & 0.8655 & 0.9439 & 0.9026 & 0.9727 \\
+Reflejo flash     & 0.9248 & 0.8908 & 0.9626 & 0.9248 & 0.9808 \\
+Rotación          & 0.9381 & 0.9328 & 0.9439 & 0.9379 & 0.9861 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figuras/fig_robustez_tiny.png}
+\caption{Exactitud bajo las cinco condiciones de distorsión para ViT-Tiny, con ViT-Base como referencia. La degradación de ViT-Tiny es acotada, aunque su exactitud es consistentemente inferior a la de ViT-Base.}
+\label{fig:robustez}
+\end{figure}
+
+\subsection{Curvas de entrenamiento}
+
+La Figura~\ref{fig:curvas} muestra la evolución de la pérdida y de las métricas de validación. Se observa una reducción sostenida de la pérdida de entrenamiento y un estancamiento de la pérdida de validación a partir de la fase de ajuste fino, compatible con un inicio de sobreajuste. El mejor F1 macro de validación (0.9375) se alcanzó en la época 14 de la fase 2, tras lo cual no hubo mejoras durante cinco épocas, activando la parada temprana.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figuras/fig_curvas_tiny.png}
+\caption{Curvas de pérdida (izquierda) y de exactitud/F1 macro de validación (derecha) para ViT-Tiny. La línea vertical discontinua marca el inicio de la fase de ajuste fino.}
+\label{fig:curvas}
+\end{figure}
+
+\subsection{Comparación global con ViT-Base}
+
+La Figura~\ref{fig:comparativa} contrasta ambas variantes en el conjunto limpio. ViT-Base domina en exactitud, sensibilidad, F1 y AUC, mientras que ViT-Tiny presenta una especificidad ligeramente superior. La brecha es moderada y coherente con la diferencia de capacidad entre ambos modelos (85.8\,M frente a 5.5\,M de parámetros).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figuras/fig_comparativa_tiny_base.png}
+\caption{Comparación de métricas en prueba limpia entre ViT-Base y ViT-Tiny.}
+\label{fig:comparativa}
+\end{figure}
+
+% ------------------------------------------------------------------------------
+\section{Eficiencia computacional e interpretabilidad}
+
+\subsection{Eficiencia}
+
+La Tabla~\ref{tab:eficiencia} resume los indicadores de eficiencia medidos directamente sobre el repositorio. El \textit{checkpoint} de ViT-Tiny ocupa 21.13\,MB y el modelo posee 5\,524\,802 parámetros. La latencia se midió con \texttt{src/benchmark.py} sobre la GPU RTX 3060 Laptop, obteniendo 14.507\,ms/imagen con lote de 1 y 9.470\,ms/imagen con lote de 32 (aproximadamente 105.6 imágenes/s en este último caso). No se registraron GFLOPs ni tiempo total de entrenamiento en el repositorio.
+
+\begin{table}[H]
+\centering
+\caption{Indicadores de eficiencia de ViT-Tiny medidos en el repositorio.}
+\label{tab:eficiencia}
+\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Indicador} & \textbf{Valor} \\
+\midrule
+Parámetros totales & 5\,524\,802 \\
+Tamaño del \textit{checkpoint} & 21.13\,MB \\
+Latencia, lote 1 & 14.507\,ms/imagen \\
+Latencia, lote 32 & 9.470\,ms/imagen \\
+Throughput, lote 32 & $\approx 105.6$ imágenes/s \\
+GFLOPs & No medido en esta entrega \\
+Tiempo total de entrenamiento & No registrado \\
+Hardware & RTX 3060 Laptop, 6\,GB, CUDA 12.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Estos valores sugieren que ViT-Tiny es viable para despliegue en equipos con recursos moderados, aunque la latencia debe contrastarse con la de una CNN ligera antes de una recomendación operativa.
+
+\subsection{Interpretabilidad y casos de error}
+
+El repositorio no contiene mapas de atención (\textit{Attention Rollout}), mapas de saliencia ni galerías de predicciones individuales; por lo tanto, no es posible un análisis cualitativo de las regiones atendidas por el modelo. Esta línea de análisis se propone como trabajo futuro. A nivel cuantitativo, los 7 falsos positivos y 9 falsos negativos de la Tabla~\ref{tab:confusion} delimitan el universo de errores que debería inspeccionarse visualmente en una etapa futura.
+
+% ------------------------------------------------------------------------------
+\section{Conclusiones y limitaciones}
+
+ViT-Tiny alcanzó un desempeño sólido para la clasificación binaria de imágenes de cáncer oral: exactitud 0.9292, sensibilidad 0.9244, especificidad 0.9346, F1 macro 0.9291 y AUC-ROC 0.9800. Su principal fortaleza es la eficiencia (5.5\,M de parámetros y 21.13\,MB), con una latencia de 9.47\,ms/imagen en lote de 32 sobre una GPU de gama media. La robustez ante ruido, desenfoque, flash y rotación es razonable, con una caída máxima de 1.8 puntos de exactitud.
+
+Sin embargo, el modelo presenta limitaciones que condicionan su adopción clínica. Primero, la sensibilidad (0.9244) es inferior a la de ViT-Base (0.9916), lo que implica más falsos negativos (9 frente a 1). Segundo, el conjunto de prueba es pequeño (226 imágenes) y los resultados provienen de una sola semilla, sin intervalos de confianza ni validación cruzada. Tercero, la base de datos no incluye identificador de paciente, por lo que no puede garantizarse una separación estricta por paciente y existe riesgo de fuga de información. Cuarto, no se dispone de métricas de una CNN en el repositorio, de modo que la comparación entre paradigmas queda pendiente. Finalmente, no se generaron mapas de atención ni análisis cualitativo de errores.
+
+Como trabajo futuro se recomienda: (i) repetir el entrenamiento con múltiples semillas e intervalos de confianza; (ii) incorporar un identificador de paciente para una división libre de fuga; (iii) comparar con una CNN bajo el mismo protocolo; (iv) añadir mapas de atención y revisión clínica de falsos negativos; y (v) ajustar el umbral de decisión para priorizar sensibilidad si el uso previsto es tamizaje.
+
+% ------------------------------------------------------------------------------
+\nocite{Tan2019,Welikala2020}
+\printbibliography[title={Referencias}]
+
+\end{document}

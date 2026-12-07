@@ -1,9 +1,11 @@
 # Clasificación de cáncer oral: EfficientNet-B0 vs ViT-Tiny
 
-Documento final: `docs/main.pdf` (comparación entre EfficientNet-B0 y ViT-Tiny).
-El repositorio conserva además el pipeline de evaluación de los Vision
-Transformers (`vit_base_patch16_224` y `vit_tiny_patch16_224`, mediante `timm`)
-sobre `dataset.db` y `test_robustez.db`, y los informes técnicos previos como respaldo.
+Documento final: `docs/main.pdf` (EfficientNet-B0 vs. ViT-Tiny, más la comparación
+complementaria con ViT-Base). En `docs/` se conservan únicamente la rúbrica del
+proyecto, el main y `informe_vit_base.pdf` (evaluación técnica de ViT-Tiny frente
+a ViT-Base), junto con sus figuras y `referencias.bib`. El repositorio mantiene
+además el pipeline de los Vision Transformers (`vit_base_patch16_224` y
+`vit_tiny_patch16_224`, mediante `timm`) sobre `dataset.db` y `test_robustez.db`.
 
 ## Estructura
 ```
@@ -17,7 +19,7 @@ src/
   make_figures.py, make_figures_tiny.py  # figuras de los informes
 models/           # checkpoints
 results/          # métricas, historial y tablas por variante
-docs/             # main.tex/pdf (entrega final), informes de respaldo, figuras y referencias.bib
+docs/             # rúbrica, main.tex/pdf, informe_vit_base.tex/pdf, figuras y referencias.bib
 config_base.json, config_tiny.json  # hiperparámetros
 ```
 
@@ -64,20 +66,22 @@ experimentos:
    `models/vit_base_best.pt` y `models/vit_tiny_best.pt`, o solicita los
    checkpoints a los autores.
 
-## Documento LaTeX
-El entregable final es `docs/main.tex` → `docs/main.pdf`, que integra todo el
-contenido de los informes anteriores. Los archivos `main_vit_tiny.tex`,
-`informe_vit_tiny.tex` e `informe_vit_tiny_metricas.tex` se conservan como
-respaldo histórico; no constituyen la entrega final.
+## Documentos LaTeX
+
+En `docs/` se conservan solo tres documentos:
+
+- `PROYECTO IA Rúbrica.pdf` — rúbrica del proyecto.
+- `main.tex` / `main.pdf` — entrega final (EfficientNet-B0 vs. ViT-Tiny y
+  comparación complementaria con ViT-Base).
+- `informe_vit_base.tex` / `informe_vit_base.pdf` — informe técnico con la
+  evaluación de ViT-Tiny frente a ViT-Base.
 
 Las citas usan APA 7 (`biblatex`) con la bibliografía en `docs/referencias.bib`.
 `latexmk` requiere Perl (no instalado aquí), así que se compila manualmente.
-Desde `docs/`:
+Desde `docs/`, para `main` o `informe_vit_base`:
 ```bash
-pdflatex -interaction=nonstopmode main.tex
-biber main
-pdflatex -interaction=nonstopmode main.tex
-pdflatex -interaction=nonstopmode main.tex
+pdflatex -interaction=nonstopmode archivo.tex
+biber archivo
+pdflatex -interaction=nonstopmode archivo.tex
+pdflatex -interaction=nonstopmode archivo.tex
 ```
-El resultado es `docs/main.pdf`. Para regenerar los informes de respaldo se
-aplica el mismo procedimiento con el nombre de archivo correspondiente.
